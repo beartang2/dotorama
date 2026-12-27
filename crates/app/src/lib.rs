@@ -122,10 +122,14 @@ struct Open {
 
 impl Open {
     fn new(event_loop: &ActiveEventLoop, title: &str) -> Result<Self> {
-        let attributes = Window::default_attributes()
-            .with_title(title)
-            .with_inner_size(winit::dpi::LogicalSize::new(1280.0, 720.0))
-            .with_min_inner_size(winit::dpi::LogicalSize::new(480.0, 320.0));
+        let mut attributes = Window::default_attributes().with_title(title);
+        // iOS는 크기를 지정하면 화면보다 큰 창을 그대로 만들어 왼쪽 위만 보입니다.
+        // 지정하지 않으면 화면 전체를 씁니다.
+        if cfg!(not(target_os = "ios")) {
+            attributes = attributes
+                .with_inner_size(winit::dpi::LogicalSize::new(1280.0, 720.0))
+                .with_min_inner_size(winit::dpi::LogicalSize::new(480.0, 320.0));
+        }
         let window = Arc::new(event_loop.create_window(attributes)?);
         let size = drawable_size(&window);
         let (gpu, screen) = pollster::block_on(Screen::open(window.clone(), size, true))?;
@@ -185,8 +189,7 @@ impl Runner {
         }
 
         let Some(open) = &mut self.window else { return };
-        // 크기 변경 이벤트에 기대지 않고 직접 확인합니다. iOS는 세로로 창을 만든 뒤 가로로 돌리는데,
-        // 그 사이의 이벤트를 놓치면 세로 그림이 가로로 늘어난 채 남습니다.
+        // 크기 변경 이벤트에 기대지 않고 직접 확인하면, 회전하거나 창을 옮기는 사이에 놓치지 않습니다.
         let size = drawable_size(&open.window);
         if size != open.screen.size() {
             open.screen.resize(&open.gpu, size);
