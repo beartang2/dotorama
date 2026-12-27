@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::Color;
+
 /// 타일 이미지 한 장과 이름표
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -11,6 +13,9 @@ pub struct Tileset {
     pub image: String,
     /// 타일 한 칸의 픽셀 크기
     pub tile_size: u32,
+    /// 스스로 빛나는 색. 불 켜진 창문처럼 어두워도 밝게 보이고 번집니다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub glow: Vec<Color>,
     pub tiles: BTreeMap<String, TileDef>,
 }
 

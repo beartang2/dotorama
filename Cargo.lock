@@ -402,7 +402,6 @@ dependencies = [
  "dotorama-sim",
  "glam",
  "log",
- "pollster",
  "serde",
  "serde_json",
 ]
@@ -414,6 +413,7 @@ dependencies = [
  "anyhow",
  "dotorama-engine",
  "env_logger",
+ "pollster",
  "schemars",
  "serde",
  "serde_json",

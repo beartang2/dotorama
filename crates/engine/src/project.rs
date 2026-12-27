@@ -1,0 +1,200 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Component, Path, PathBuf};
+
+use anyhow::{Context, Result, bail, ensure};
+use dotorama_assets::{Sheet, Tiles};
+use dotorama_scene::{Mover, Scene, TileKind};
+
+/// 게임 하나의 에셋 폴더.
+///
+/// ```text
+/// assets/
+///   scenes/village.json
+///   tiles/village.json, village.png
+///   sprites/hero.json, hero.png
+/// ```
+#[derive(Clone, Debug)]
+pub struct Project {
+    root: PathBuf,
+}
+
+impl Project {
+    pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
+        let root = root.into();
+        ensure!(
+            root.join("scenes").is_dir(),
+            "{}에 scenes 폴더가 없습니다. 에셋 폴더 경로가 맞는지 확인하세요",
+            root.display()
+        );
+        Ok(Self { root })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// 에셋 경로. 폴더 밖을 가리키는 경로는 거부합니다.
+    pub fn path(&self, relative: &str) -> Result<PathBuf> {
+        let path = Path::new(relative);
+        let inside = path.components().all(|c| matches!(c, Component::Normal(_)));
+        ensure!(inside && !relative.is_empty(), "`{relative}`는 에셋 폴더 안의 경로가 아닙니다");
+        Ok(self.root.join(path))
+    }
+
+    pub fn scene_names(&self) -> Result<Vec<String>> {
+        let mut names: Vec<_> = fs::read_dir(self.root.join("scenes"))?
+            .filter_map(|entry| {
+                let path = entry.ok()?.path();
+                let json = path.extension()? == "json";
+                json.then(|| path.file_stem()?.to_str().map(str::to_owned)).flatten()
+            })
+            .collect();
+        names.sort();
+        Ok(names)
+    }
+
+    pub fn scene_path(&self, name: &str) -> Result<PathBuf> {
+        self.path(&format!("scenes/{name}.json"))
+    }
+
+    /// 읽고 검증합니다. 문제가 있으면 위치와 이유를 모두 알려 줍니다.
+    pub fn load_scene(&self, name: &str) -> Result<Scene> {
+        let path = self.scene_path(name)?;
+        let text = fs::read_to_string(&path).with_context(|| {
+            let names = self.scene_names().unwrap_or_default().join(", ");
+            format!("씬 `{name}`을 읽을 수 없습니다. 있는 씬: {names}")
+        })?;
+        let scene =
+            Scene::from_json(&text).with_context(|| format!("{} 형식 오류", path.display()))?;
+        check(&scene)?;
+        Ok(scene)
+    }
+
+    /// 검증한 뒤 저장합니다. 쓰다가 멈춰도 원래 파일이 깨지지 않게 임시 파일을 거칩니다.
+    pub fn save_scene(&self, name: &str, scene: &Scene) -> Result<()> {
+        check(scene)?;
+        Assets::load(self, scene)?;
+        let path = self.scene_path(name)?;
+        let temporary = path.with_extension("json.tmp");
+        fs::write(&temporary, scene.to_json())?;
+        fs::rename(&temporary, &path)?;
+        Ok(())
+    }
+
+    /// 에셋 폴더의 상태를 나타내는 값. 파일이 바뀌면 달라집니다.
+    pub fn fingerprint(&self) -> u64 {
+        fn visit(dir: &Path, hasher: &mut DefaultHasher) {
+            let Ok(entries) = fs::read_dir(dir) else { return };
+            let mut paths: Vec<_> = entries.filter_map(|e| Some(e.ok()?.path())).collect();
+            paths.sort();
+            for path in paths {
+                if path.is_dir() {
+                    visit(&path, hasher);
+                } else if path.extension().is_some_and(|e| e == "json" || e == "png")
+                    && let Ok(meta) = path.metadata()
+                {
+                    path.hash(hasher);
+                    meta.len().hash(hasher);
+                    meta.modified().ok().hash(hasher);
+                }
+            }
+        }
+        let mut hasher = DefaultHasher::new();
+        visit(&self.root, &mut hasher);
+        hasher.finish()
+    }
+}
+
+fn check(scene: &Scene) -> Result<()> {
+    let problems = scene.validate();
+    if !problems.is_empty() {
+        let list: Vec<_> = problems.iter().map(|p| format!("- {p}")).collect();
+        bail!("씬에 문제가 {}개 있습니다.\n{}", problems.len(), list.join("\n"));
+    }
+    Ok(())
+}
+
+/// 씬 하나가 쓰는 그림들
+pub struct Assets {
+    pub tiles: Tiles,
+    pub sheets: Vec<Sheet>,
+    index: BTreeMap<String, usize>,
+}
+
+impl Assets {
+    /// 씬이 가리키는 파일을 모두 읽고, 이름이 실제로 있는지 확인합니다.
+    pub fn load(project: &Project, scene: &Scene) -> Result<Self> {
+        let tiles = Tiles::load(&project.path(&scene.tileset)?)?;
+        let known = || tiles.def.tiles.keys().cloned().collect::<Vec<_>>().join(", ");
+        for (glyph, name) in &scene.terrain.legend {
+            ensure!(
+                tiles.def.tiles.contains_key(name),
+                "terrain.legend `{glyph}`: 타일 `{name}`이 없습니다. 있는 타일: {}",
+                known()
+            );
+        }
+        let mut sheets = Vec::new();
+        let mut index = BTreeMap::new();
+        for entity in &scene.entities {
+            if let Some(roof) = &entity.roof {
+                for name in [&roof.tile, &roof.gable] {
+                    ensure!(
+                        tiles.def.tiles.contains_key(name),
+                        "{}.roof: 타일 `{name}`이 없습니다. 있는 타일: {}",
+                        entity.id,
+                        known()
+                    );
+                }
+            }
+            let Some(sprite) = &entity.sprite else { continue };
+            if !index.contains_key(&sprite.sheet) {
+                let sheet = Sheet::load(&project.path(&sprite.sheet)?)
+                    .with_context(|| format!("{}.sprite.sheet", entity.id))?;
+                index.insert(sprite.sheet.clone(), sheets.len());
+                sheets.push(sheet);
+            }
+            let sheet = &sheets[index[&sprite.sheet]];
+            let moves = matches!(
+                entity.mover,
+                Some(Mover::Player { .. } | Mover::Patrol { .. } | Mover::Wander { .. })
+            );
+            if !moves && !sheet.def.anims.contains_key(&sprite.anim) {
+                let names: Vec<_> = sheet.def.anims.keys().cloned().collect();
+                bail!(
+                    "{}.sprite.anim: `{}`가 {}에 없습니다. 있는 애니메이션: {}",
+                    entity.id,
+                    sprite.anim,
+                    sprite.sheet,
+                    names.join(", ")
+                );
+            }
+        }
+        Ok(Self { tiles, sheets, index })
+    }
+
+    pub fn sheet(&self, path: &str) -> Option<(usize, &Sheet)> {
+        let i = *self.index.get(path)?;
+        Some((i, &self.sheets[i]))
+    }
+
+    pub fn is_water(&self, tile: &str) -> bool {
+        self.tiles.def.tiles.get(tile).is_some_and(|t| t.kind == TileKind::Water)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_cannot_leave_the_project() {
+        let project = Project { root: "/assets".into() };
+        assert_eq!(project.path("tiles/a.json").unwrap(), Path::new("/assets/tiles/a.json"));
+        for bad in ["../secret", "/etc/passwd", "a/../../b", "", "./x"] {
+            assert!(project.path(bad).is_err(), "{bad}");
+        }
+        assert!(project.scene_path("../../x").is_err());
+    }
+}

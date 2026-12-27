@@ -1,0 +1,11 @@
+{
+  "image": "stall.png",
+  "frame": [50, 45],
+  "pixels_per_unit": 16,
+  "anims": {
+    "idle": {
+      "frames": [0],
+      "fps": 8
+    }
+  }
+}

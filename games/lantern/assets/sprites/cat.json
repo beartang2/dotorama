@@ -1,0 +1,15 @@
+{
+  "image": "cat.png",
+  "frame": [18, 12],
+  "pixels_per_unit": 16,
+  "anims": {
+    "walk": {
+      "frames": [0, 1],
+      "fps": 6
+    },
+    "idle": {
+      "frames": [2, 2, 2, 2, 2, 3],
+      "fps": 3
+    }
+  }
+}

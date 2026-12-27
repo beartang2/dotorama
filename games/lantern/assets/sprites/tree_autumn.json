@@ -1,0 +1,11 @@
+{
+  "image": "tree_autumn.png",
+  "frame": [46, 59],
+  "pixels_per_unit": 16,
+  "anims": {
+    "idle": {
+      "frames": [0],
+      "fps": 8
+    }
+  }
+}

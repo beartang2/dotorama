@@ -79,6 +79,39 @@ impl Image {
         ((y * self.width + x) * 4) as usize
     }
 
+    /// 투명한 픽셀에 이웃한 불투명 픽셀의 색을 칠합니다. 투명도는 그대로입니다.
+    ///
+    /// 도트 경계를 섞을 때 투명 픽셀의 검은색이 끼어들어 테두리가 어두워지는 것을 막습니다.
+    pub fn with_bleed(&self) -> Self {
+        let mut out = self.clone();
+        for y in 0..self.height {
+            for x in 0..self.width {
+                if self.get(x, y)[3] > 0 {
+                    continue;
+                }
+                let (mut sum, mut count) = ([0u32; 3], 0);
+                for ny in y.saturating_sub(1)..=(y + 1).min(self.height - 1) {
+                    for nx in x.saturating_sub(1)..=(x + 1).min(self.width - 1) {
+                        let [r, g, b, a] = self.get(nx, ny);
+                        if a > 0 {
+                            sum = [
+                                sum[0] + u32::from(r),
+                                sum[1] + u32::from(g),
+                                sum[2] + u32::from(b),
+                            ];
+                            count += 1;
+                        }
+                    }
+                }
+                if count > 0 {
+                    let [r, g, b] = sum.map(|v| (v / count) as u8);
+                    out.set(x, y, [r, g, b, 0]);
+                }
+            }
+        }
+        out
+    }
+
     pub fn crop(&self, x: u32, y: u32, width: u32, height: u32) -> Self {
         let mut out = Self::new(width, height);
         for row in 0..height {

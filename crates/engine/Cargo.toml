@@ -17,6 +17,5 @@ dotorama-render.workspace = true
 anyhow.workspace = true
 glam.workspace = true
 log.workspace = true
-pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true

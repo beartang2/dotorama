@@ -1,0 +1,1132 @@
+{
+  "name": "등불 마을",
+  "tileset": "tiles/village.json",
+  "terrain": {
+    "legend": {
+      "g": "grass",
+      "p": "path",
+      "c": "cobble",
+      "w": "water",
+      "k": "planks",
+      "o": "soil",
+      "a": "wall",
+      "n": "window",
+      "d": "door"
+    },
+    "tiles": [
+      "ggggggggggggggggggggggggggggwwwggg",
+      "ggggggggggggggggggggggggggggwwwggg",
+      "gggggggggggggcccccggggggggggwwwggg",
+      "ggggggggggggggcccgggggggggggwwwggg",
+      "ggggggggggggggcccgggggggggggwwwggg",
+      "ggggggggggggggcccggggggggggwwwwwgg",
+      "ggggggggggggggcccgggggggggggwwwggg",
+      "ggggggggggggggcccgggggggggggwwwggg",
+      "gggggaaaaaggggcccggggaaaaaggwwwggg",
+      "gggggaaaaaggggcccggggaaaaaggwwwggg",
+      "ggggganadngcccccccccgnadanwwwwgggg",
+      "ggggggggpgcccccccccccgggggwwwwgggg",
+      "gggpppppppcccccccccccpppkkkkkkgppp",
+      "gggpppppppcccccccccccpppkkkkkkgppp",
+      "gggggpggggcccccccccccgggggwwwwgggg",
+      "gggggggggggcccccccccggggggwwwwgggg",
+      "ggggggggggggggpppgggggggggwwwwgggg",
+      "ggggggggggggggpppggggggggwwwwggggg",
+      "gggoooooogggggpppggggggggwwwwggggg",
+      "gggooooooggggppppggggggggwwwwggggg",
+      "gggoooooogggggpppggggggggwwwwggggg",
+      "gggoooooogggggpppggggggggwwwwggggg",
+      "ggggggggggggggppppggggggggwwwwgggg",
+      "ggggggggggggggpppgggggggggwwwwgggg",
+      "ggggggggggggggpppggggggggggwwwgggg",
+      "gggggggggggggppppggggggggggwwwgggg",
+      "ggggggggggggggpppggggggggggwwwgggg",
+      "ggggggggggggggpppggggggggggwwwgggg"
+    ],
+    "heights": [
+      "4444444444666666666664444444444444",
+      "4444444444666666666664444444444444",
+      "4444444444444444444444444444444444",
+      "4444444444444444444444444444444444",
+      "4444444444400033340000044444444444",
+      "4444444440000022200000004444444444",
+      "2222200000000011100000000000222222",
+      "2222200000000000000000000000000222",
+      "2222244444000000000004444400000222",
+      "0000044444000000000004444400000222",
+      "0000044444000000000004444400000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000",
+      "0000000000000000000000000000000000"
+    ]
+  },
+  "environment": {
+    "sun": {
+      "azimuth": -62,
+      "elevation": 22,
+      "color": "#9aa8f0",
+      "intensity": 1.35
+    },
+    "ambient": {
+      "sky": "#6f7dc0",
+      "ground": "#5a4c6a",
+      "intensity": 0.85
+    },
+    "fog": {
+      "color": "#2f3560",
+      "density": 0.03,
+      "start": 17.0
+    },
+    "post": {
+      "blur": 1.0,
+      "focus_range": 2.5,
+      "bloom": 0.16,
+      "exposure": 1.0,
+      "saturation": 1.08,
+      "vignette": 0.4
+    }
+  },
+  "camera": {
+    "follow": "hero",
+    "at": [15.5, 14.0],
+    "distance": 18.0,
+    "pitch": 32.0,
+    "fov": 28.0
+  },
+  "entities": [
+    {
+      "id": "hero",
+      "pos": [15.5, 17.0],
+      "sprite": {
+        "sheet": "sprites/hero.json"
+      },
+      "body": {
+        "radius": 0.3
+      },
+      "mover": {
+        "kind": "player",
+        "speed": 3.2
+      }
+    },
+    {
+      "id": "house_a_roof",
+      "pos": [5, 8],
+      "roof": {
+        "size": [5, 3],
+        "height": 1.7,
+        "tile": "roof",
+        "gable": "gable",
+        "overhang": 0.45
+      }
+    },
+    {
+      "id": "house_b_roof",
+      "pos": [21, 8],
+      "roof": {
+        "size": [5, 3],
+        "height": 1.7,
+        "tile": "roof",
+        "gable": "gable",
+        "overhang": 0.45
+      }
+    },
+    {
+      "id": "chimney_a",
+      "pos": [8.6, 9.2],
+      "lift": 1.0,
+      "sprite": {
+        "sheet": "sprites/chimney.json"
+      },
+      "emitter": {
+        "kind": "smoke",
+        "color": "#b9b4c6",
+        "count": 7,
+        "area": [0.2, 3.6, 0.1]
+      }
+    },
+    {
+      "id": "chimney_b",
+      "pos": [22.4, 9.2],
+      "lift": 1.0,
+      "sprite": {
+        "sheet": "sprites/chimney.json"
+      },
+      "emitter": {
+        "kind": "smoke",
+        "color": "#b9b4c6",
+        "count": 7,
+        "area": [0.2, 3.6, 0.1]
+      }
+    },
+    {
+      "id": "lamp_plaza_w",
+      "pos": [10.6, 14.9],
+      "sprite": {
+        "sheet": "sprites/lamp.json"
+      },
+      "light": {
+        "color": "#ffc27d",
+        "intensity": 6.0,
+        "radius": 7.5,
+        "height": 2.45,
+        "flicker": 0.35
+      },
+      "body": {
+        "radius": 0.16,
+        "fixed": true
+      }
+    },
+    {
+      "id": "lamp_plaza_e",
+      "pos": [20.4, 14.9],
+      "sprite": {
+        "sheet": "sprites/lamp.json"
+      },
+      "light": {
+        "color": "#ffc27d",
+        "intensity": 6.0,
+        "radius": 7.5,
+        "height": 2.45,
+        "flicker": 0.35
+      },
+      "body": {
+        "radius": 0.16,
+        "fixed": true
+      }
+    },
+    {
+      "id": "lamp_stairs_w",
+      "pos": [13.4, 7.4],
+      "sprite": {
+        "sheet": "sprites/lamp.json"
+      },
+      "light": {
+        "color": "#ffc27d",
+        "intensity": 6.0,
+        "radius": 7.5,
+        "height": 2.45,
+        "flicker": 0.35
+      },
+      "body": {
+        "radius": 0.16,
+        "fixed": true
+      }
+    },
+    {
+      "id": "lamp_stairs_e",
+      "pos": [17.6, 7.4],
+      "sprite": {
+        "sheet": "sprites/lamp.json"
+      },
+      "light": {
+        "color": "#ffc27d",
+        "intensity": 6.0,
+        "radius": 7.5,
+        "height": 2.45,
+        "flicker": 0.35
+      },
+      "body": {
+        "radius": 0.16,
+        "fixed": true
+      }
+    },
+    {
+      "id": "lamp_bridge",
+      "pos": [24.4, 14.4],
+      "sprite": {
+        "sheet": "sprites/lamp.json"
+      },
+      "light": {
+        "color": "#ffc27d",
+        "intensity": 6.0,
+        "radius": 7.5,
+        "height": 2.45,
+        "flicker": 0.35
+      },
+      "body": {
+        "radius": 0.16,
+        "fixed": true
+      }
+    },
+    {
+      "id": "lamp_path",
+      "pos": [13.3, 21.2],
+      "sprite": {
+        "sheet": "sprites/lamp.json"
+      },
+      "light": {
+        "color": "#ffc27d",
+        "intensity": 6.0,
+        "radius": 7.5,
+        "height": 2.45,
+        "flicker": 0.35
+      },
+      "body": {
+        "radius": 0.16,
+        "fixed": true
+      }
+    },
+    {
+      "id": "lamp_hill",
+      "pos": [12.4, 2.6],
+      "sprite": {
+        "sheet": "sprites/lamp.json"
+      },
+      "light": {
+        "color": "#ffc27d",
+        "intensity": 6.0,
+        "radius": 7.5,
+        "height": 2.45,
+        "flicker": 0.35
+      },
+      "body": {
+        "radius": 0.16,
+        "fixed": true
+      }
+    },
+    {
+      "id": "lamp_far",
+      "pos": [31.6, 11.4],
+      "sprite": {
+        "sheet": "sprites/lamp.json"
+      },
+      "light": {
+        "color": "#ffc27d",
+        "intensity": 6.0,
+        "radius": 7.5,
+        "height": 2.45,
+        "flicker": 0.35
+      },
+      "body": {
+        "radius": 0.16,
+        "fixed": true
+      }
+    },
+    {
+      "id": "window_a1",
+      "pos": [6.5, 11.25],
+      "light": {
+        "color": "#ffc879",
+        "intensity": 1.8,
+        "radius": 3.0,
+        "height": 1.0,
+        "shadows": false
+      }
+    },
+    {
+      "id": "window_a2",
+      "pos": [9.5, 11.25],
+      "light": {
+        "color": "#ffc879",
+        "intensity": 1.8,
+        "radius": 3.0,
+        "height": 1.0,
+        "shadows": false
+      }
+    },
+    {
+      "id": "window_b1",
+      "pos": [21.5, 11.25],
+      "light": {
+        "color": "#ffc879",
+        "intensity": 1.8,
+        "radius": 3.0,
+        "height": 1.0,
+        "shadows": false
+      }
+    },
+    {
+      "id": "window_b2",
+      "pos": [25.5, 11.25],
+      "light": {
+        "color": "#ffc879",
+        "intensity": 1.8,
+        "radius": 3.0,
+        "height": 1.0,
+        "shadows": false
+      }
+    },
+    {
+      "id": "well",
+      "pos": [15.5, 12.4],
+      "sprite": {
+        "sheet": "sprites/well.json"
+      },
+      "body": {
+        "radius": 0.95,
+        "fixed": true
+      }
+    },
+    {
+      "id": "stall",
+      "pos": [11.9, 10.9],
+      "sprite": {
+        "sheet": "sprites/stall.json"
+      },
+      "body": {
+        "radius": 0.8,
+        "fixed": true
+      }
+    },
+    {
+      "id": "campfire",
+      "pos": [21.6, 19.4],
+      "sprite": {
+        "sheet": "sprites/campfire.json"
+      },
+      "light": {
+        "color": "#ff8a3c",
+        "intensity": 8.0,
+        "radius": 7.0,
+        "height": 0.7,
+        "flicker": 1.0
+      },
+      "body": {
+        "radius": 0.45,
+        "fixed": true
+      },
+      "emitter": {
+        "kind": "ember",
+        "color": "#ffa24d",
+        "count": 14,
+        "area": [0.6, 2.4, 0.4]
+      }
+    },
+    {
+      "id": "tree_1",
+      "pos": [3.2, 15.8],
+      "sprite": {
+        "sheet": "sprites/tree.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_2",
+      "pos": [11.0, 18.6],
+      "sprite": {
+        "sheet": "sprites/tree.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_3",
+      "pos": [18.9, 17.2],
+      "sprite": {
+        "sheet": "sprites/tree_autumn.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_4",
+      "pos": [2.2, 10.4],
+      "sprite": {
+        "sheet": "sprites/tree.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_5",
+      "pos": [9.6, 24.2],
+      "sprite": {
+        "sheet": "sprites/tree_autumn.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_6",
+      "pos": [19.6, 24.6],
+      "sprite": {
+        "sheet": "sprites/tree.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_7",
+      "pos": [32.2, 17.4],
+      "sprite": {
+        "sheet": "sprites/tree_autumn.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_8",
+      "pos": [31.9, 22.3],
+      "sprite": {
+        "sheet": "sprites/tree.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_9",
+      "pos": [1.6, 23.8],
+      "sprite": {
+        "sheet": "sprites/tree.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_10",
+      "pos": [23.4, 6.6],
+      "sprite": {
+        "sheet": "sprites/tree_autumn.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "tree_11",
+      "pos": [11.7, 7.3],
+      "sprite": {
+        "sheet": "sprites/tree.json",
+        "sway": 0.05
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_1",
+      "pos": [1.4, 1.4],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_2",
+      "pos": [4.0, 2.2],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_3",
+      "pos": [6.4, 1.2],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_4",
+      "pos": [8.6, 3.4],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_5",
+      "pos": [11.4, 0.8],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_6",
+      "pos": [19.2, 0.9],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_7",
+      "pos": [21.2, 2.4],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_8",
+      "pos": [23.8, 1.4],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_9",
+      "pos": [25.9, 3.0],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_10",
+      "pos": [32.4, 1.9],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_11",
+      "pos": [2.6, 5.0],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_12",
+      "pos": [6.2, 4.9],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_13",
+      "pos": [32.6, 7.6],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "pine_14",
+      "pos": [18.7, 3.3],
+      "sprite": {
+        "sheet": "sprites/pine.json",
+        "sway": 0.03
+      },
+      "body": {
+        "radius": 0.32,
+        "fixed": true
+      }
+    },
+    {
+      "id": "bush_1",
+      "pos": [4.2, 11.3],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "bush_2",
+      "pos": [10.9, 9.2],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "bush_3",
+      "pos": [20.3, 8.8],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "bush_4",
+      "pos": [26.6, 11.6],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "bush_5",
+      "pos": [12.4, 16.8],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "bush_6",
+      "pos": [18.3, 19.8],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "bush_7",
+      "pos": [7.2, 16.5],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "bush_8",
+      "pos": [24.2, 22.8],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "bush_9",
+      "pos": [31.4, 15.6],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "bush_10",
+      "pos": [8.8, 6.6],
+      "sprite": {
+        "sheet": "sprites/bush.json",
+        "sway": 0.02
+      }
+    },
+    {
+      "id": "flowers_1",
+      "pos": [12.6, 18.0],
+      "sprite": {
+        "sheet": "sprites/flowers.json",
+        "sway": 0.03
+      }
+    },
+    {
+      "id": "flowers_2",
+      "pos": [17.6, 18.6],
+      "sprite": {
+        "sheet": "sprites/flowers_blue.json",
+        "sway": 0.03
+      }
+    },
+    {
+      "id": "flowers_3",
+      "pos": [17.8, 25.3],
+      "sprite": {
+        "sheet": "sprites/flowers.json",
+        "sway": 0.03
+      }
+    },
+    {
+      "id": "flowers_4",
+      "pos": [12.3, 23.0],
+      "sprite": {
+        "sheet": "sprites/flowers_blue.json",
+        "sway": 0.03
+      }
+    },
+    {
+      "id": "flowers_5",
+      "pos": [4.4, 16.7],
+      "sprite": {
+        "sheet": "sprites/flowers.json",
+        "sway": 0.03
+      }
+    },
+    {
+      "id": "flowers_6",
+      "pos": [22.7, 16.9],
+      "sprite": {
+        "sheet": "sprites/flowers.json",
+        "sway": 0.03
+      }
+    },
+    {
+      "id": "flowers_7",
+      "pos": [9.4, 16.4],
+      "sprite": {
+        "sheet": "sprites/flowers_blue.json",
+        "sway": 0.03
+      }
+    },
+    {
+      "id": "flowers_8",
+      "pos": [30.9, 19.2],
+      "sprite": {
+        "sheet": "sprites/flowers_blue.json",
+        "sway": 0.03
+      }
+    },
+    {
+      "id": "flowers_9",
+      "pos": [2.4, 13.8],
+      "sprite": {
+        "sheet": "sprites/flowers.json",
+        "sway": 0.03
+      }
+    },
+    {
+      "id": "reeds_1",
+      "pos": [25.2, 16.6],
+      "sprite": {
+        "sheet": "sprites/reeds.json",
+        "sway": 0.04
+      }
+    },
+    {
+      "id": "reeds_2",
+      "pos": [24.7, 19.6],
+      "sprite": {
+        "sheet": "sprites/reeds.json",
+        "sway": 0.04
+      }
+    },
+    {
+      "id": "reeds_3",
+      "pos": [29.6, 15.4],
+      "sprite": {
+        "sheet": "sprites/reeds.json",
+        "sway": 0.04
+      }
+    },
+    {
+      "id": "reeds_4",
+      "pos": [24.8, 24.4],
+      "sprite": {
+        "sheet": "sprites/reeds.json",
+        "sway": 0.04
+      }
+    },
+    {
+      "id": "reeds_5",
+      "pos": [29.8, 20.4],
+      "sprite": {
+        "sheet": "sprites/reeds.json",
+        "sway": 0.04
+      }
+    },
+    {
+      "id": "rock_1",
+      "pos": [24.4, 18.2],
+      "sprite": {
+        "sheet": "sprites/rock.json"
+      },
+      "body": {
+        "radius": 0.5,
+        "fixed": true
+      }
+    },
+    {
+      "id": "rock_2",
+      "pos": [9.0, 19.4],
+      "sprite": {
+        "sheet": "sprites/rock.json"
+      },
+      "body": {
+        "radius": 0.5,
+        "fixed": true
+      }
+    },
+    {
+      "id": "rock_3",
+      "pos": [19.6, 6.7],
+      "sprite": {
+        "sheet": "sprites/rock.json"
+      },
+      "body": {
+        "radius": 0.5,
+        "fixed": true
+      }
+    },
+    {
+      "id": "rock_4",
+      "pos": [31.2, 25.3],
+      "sprite": {
+        "sheet": "sprites/rock.json"
+      },
+      "body": {
+        "radius": 0.5,
+        "fixed": true
+      }
+    },
+    {
+      "id": "barrel_1",
+      "pos": [10.6, 11.5],
+      "sprite": {
+        "sheet": "sprites/barrel.json"
+      },
+      "body": {
+        "radius": 0.4,
+        "fixed": true
+      }
+    },
+    {
+      "id": "barrel_2",
+      "pos": [20.4, 11.4],
+      "sprite": {
+        "sheet": "sprites/barrel.json"
+      },
+      "body": {
+        "radius": 0.4,
+        "fixed": true
+      }
+    },
+    {
+      "id": "crate_1",
+      "pos": [4.4, 11.7],
+      "sprite": {
+        "sheet": "sprites/crate.json"
+      },
+      "body": {
+        "radius": 0.45,
+        "fixed": true
+      }
+    },
+    {
+      "id": "sign",
+      "pos": [17.3, 16.6],
+      "sprite": {
+        "sheet": "sprites/sign.json"
+      },
+      "body": {
+        "radius": 0.25,
+        "fixed": true
+      }
+    },
+    {
+      "id": "fence_1",
+      "pos": [3.5, 22.3],
+      "sprite": {
+        "sheet": "sprites/fence.json"
+      },
+      "body": {
+        "radius": 0.4,
+        "fixed": true
+      }
+    },
+    {
+      "id": "fence_2",
+      "pos": [4.5, 22.3],
+      "sprite": {
+        "sheet": "sprites/fence.json"
+      },
+      "body": {
+        "radius": 0.4,
+        "fixed": true
+      }
+    },
+    {
+      "id": "fence_3",
+      "pos": [5.5, 22.3],
+      "sprite": {
+        "sheet": "sprites/fence.json"
+      },
+      "body": {
+        "radius": 0.4,
+        "fixed": true
+      }
+    },
+    {
+      "id": "fence_4",
+      "pos": [6.5, 22.3],
+      "sprite": {
+        "sheet": "sprites/fence.json"
+      },
+      "body": {
+        "radius": 0.4,
+        "fixed": true
+      }
+    },
+    {
+      "id": "fence_5",
+      "pos": [7.5, 22.3],
+      "sprite": {
+        "sheet": "sprites/fence.json"
+      },
+      "body": {
+        "radius": 0.4,
+        "fixed": true
+      }
+    },
+    {
+      "id": "fence_6",
+      "pos": [8.5, 22.3],
+      "sprite": {
+        "sheet": "sprites/fence.json"
+      },
+      "body": {
+        "radius": 0.4,
+        "fixed": true
+      }
+    },
+    {
+      "id": "girl",
+      "pos": [13.6, 14.2],
+      "sprite": {
+        "sheet": "sprites/girl.json"
+      },
+      "body": {
+        "radius": 0.3
+      },
+      "mover": {
+        "kind": "wander",
+        "range": 2.4,
+        "speed": 1.3
+      }
+    },
+    {
+      "id": "elder",
+      "pos": [22.9, 20.2],
+      "sprite": {
+        "sheet": "sprites/elder.json"
+      },
+      "body": {
+        "radius": 0.3
+      },
+      "mover": {
+        "kind": "wander",
+        "range": 0.4,
+        "speed": 0.6
+      }
+    },
+    {
+      "id": "farmer",
+      "pos": [5.0, 17.4],
+      "sprite": {
+        "sheet": "sprites/farmer.json"
+      },
+      "body": {
+        "radius": 0.3
+      },
+      "mover": {
+        "kind": "patrol",
+        "points": [
+          [9.0, 17.5],
+          [9.6, 13.0],
+          [4.0, 12.6],
+          [3.6, 17.4]
+        ],
+        "speed": 1.4,
+        "wait": 2.0
+      }
+    },
+    {
+      "id": "cat",
+      "pos": [18.0, 14.0],
+      "sprite": {
+        "sheet": "sprites/cat.json"
+      },
+      "body": {
+        "radius": 0.25
+      },
+      "mover": {
+        "kind": "wander",
+        "range": 3.0,
+        "speed": 1.8
+      }
+    },
+    {
+      "id": "fireflies",
+      "pos": [27.5, 18.0],
+      "emitter": {
+        "kind": "firefly",
+        "color": "#d6ff8a",
+        "count": 26,
+        "area": [9.0, 1.6, 14.0]
+      }
+    }
+  ]
+}

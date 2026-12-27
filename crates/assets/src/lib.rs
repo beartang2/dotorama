@@ -62,7 +62,7 @@ impl Sheet {
             let glows = pixel[3] > 0 && def.glow.iter().any(|c| c.0 == pixel[..3]);
             normal[3] = if glows { 255 } else { 0 };
         }
-        Ok(Self { def, color, normal_glow })
+        Ok(Self { def, color: color.with_bleed(), normal_glow })
     }
 
     /// 프레임 번호의 텍스처 좌표 [u0, v0, u1, v1]
@@ -83,6 +83,7 @@ impl Sheet {
 /// 불러온 타일셋. 타일마다 한 장씩 잘라 두어 옆 타일 색이 새지 않습니다.
 pub struct Tiles {
     pub def: Tileset,
+    /// 타일은 항상 불투명하므로, 알파를 빛나는 정도로 씁니다. 0이면 빛나고 255면 보통입니다.
     pub layers: Vec<Image>,
 }
 
@@ -104,7 +105,14 @@ impl Tiles {
         );
         let layers: Vec<_> = (0..image.height / size)
             .flat_map(|row| (0..image.width / size).map(move |col| (col, row)))
-            .map(|(col, row)| image.crop(col * size, row * size, size, size))
+            .map(|(col, row)| {
+                let mut tile = image.crop(col * size, row * size, size, size);
+                for pixel in tile.pixels.chunks_exact_mut(4) {
+                    let glows = def.glow.iter().any(|c| c.0 == pixel[..3]);
+                    pixel[3] = if glows { 0 } else { 255 };
+                }
+                tile
+            })
             .collect();
         for (name, tile) in &def.tiles {
             ensure!(
@@ -164,12 +172,13 @@ mod tests {
         image.set(2, 0, [9, 9, 9, 255]);
         image.set(0, 2, [7, 7, 7, 255]);
         let def = serde_json::from_value(serde_json::json!({
-            "image": "t.png", "tile_size": 2, "tiles": {"a": {"top": [1], "side": [2]}}
+            "image": "t.png", "tile_size": 2, "glow": ["#070707"],
+            "tiles": {"a": {"top": [1], "side": [2]}}
         }))
         .unwrap();
         let tiles = Tiles::build(def, &image).unwrap();
         assert_eq!(tiles.layers.len(), 4);
-        assert_eq!(tiles.layers[1].get(0, 0)[0], 9);
-        assert_eq!(tiles.layers[2].get(0, 0)[0], 7);
+        assert_eq!(tiles.layers[1].get(0, 0), [9, 9, 9, 255]);
+        assert_eq!(tiles.layers[2].get(0, 0), [7, 7, 7, 0], "빛나는 색");
     }
 }

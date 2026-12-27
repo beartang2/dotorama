@@ -1,0 +1,63 @@
+{
+  "image": "village.png",
+  "tile_size": 16,
+  "glow": [
+    "#ffdf94"
+  ],
+  "tiles": {
+    "grass": {
+      "top": [0, 1, 24, 1, 24, 2],
+      "side": [3],
+      "side_top": [4]
+    },
+    "path": {
+      "top": [5, 6],
+      "side": [3]
+    },
+    "cobble": {
+      "top": [7, 8],
+      "side": [9]
+    },
+    "brick": {
+      "top": [7, 8],
+      "side": [9],
+      "side_top": [10]
+    },
+    "soil": {
+      "top": [23],
+      "side": [3]
+    },
+    "water": {
+      "top": [11],
+      "side": [11],
+      "kind": "water"
+    },
+    "planks": {
+      "top": [21],
+      "side": [22]
+    },
+    "wall": {
+      "top": [13],
+      "side": [13],
+      "side_top": [12]
+    },
+    "window": {
+      "top": [13],
+      "side": [15],
+      "side_top": [14]
+    },
+    "door": {
+      "top": [13],
+      "side": [17],
+      "side_top": [16]
+    },
+    "roof": {
+      "top": [18],
+      "side": [19]
+    },
+    "gable": {
+      "top": [20],
+      "side": [20]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "image": "chimney.png",
+  "frame": [14, 27],
+  "pixels_per_unit": 16,
+  "anims": {
+    "idle": {
+      "frames": [0],
+      "fps": 8
+    }
+  }
+}

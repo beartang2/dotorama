@@ -1,0 +1,16 @@
+{
+  "image": "lamp.png",
+  "frame": [16, 43],
+  "pixels_per_unit": 16,
+  "glow": [
+    "#fff4c4",
+    "#ffd97a",
+    "#ffa94d"
+  ],
+  "anims": {
+    "idle": {
+      "frames": [0],
+      "fps": 8
+    }
+  }
+}

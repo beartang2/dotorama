@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 dotorama-engine.workspace = true
 anyhow.workspace = true
+pollster.workspace = true
 env_logger.workspace = true
 schemars.workspace = true
 serde.workspace = true
