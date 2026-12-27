@@ -1,0 +1,18 @@
+[package]
+name = "dotorama-studio"
+description = "실시간 미리보기 앱"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+dotorama-engine.workspace = true
+anyhow.workspace = true
+env_logger.workspace = true
+log.workspace = true
+pollster.workspace = true
+winit.workspace = true

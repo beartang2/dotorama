@@ -1,0 +1,20 @@
+# 크레이트가 의존해도 되는 내부 크레이트 목록입니다.
+# `cargo xtask arch`가 실제 Cargo.toml과 비교하고 docs/ARCHITECTURE.md의 그림을 갱신합니다.
+
+[layers]
+"데이터" = ["dotorama-scene"]
+"기능" = ["dotorama-assets", "dotorama-sim", "dotorama-render"]
+"조립" = ["dotorama-engine"]
+"실행" = ["dotorama-app", "dotorama-mcp", "dotorama-studio"]
+"게임" = ["lantern"]
+
+[allow]
+dotorama-scene = []
+dotorama-assets = ["dotorama-scene"]
+dotorama-sim = ["dotorama-scene"]
+dotorama-render = []
+dotorama-engine = ["dotorama-scene", "dotorama-assets", "dotorama-sim", "dotorama-render"]
+dotorama-app = ["dotorama-engine"]
+dotorama-mcp = ["dotorama-engine"]
+dotorama-studio = ["dotorama-engine"]
+lantern = ["dotorama-app"]

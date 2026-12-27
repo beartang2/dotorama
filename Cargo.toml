@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "games/*", "xtask"]
+default-members = ["crates/*", "games/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[workspace.dependencies]
+dotorama-scene = { path = "crates/scene" }
+dotorama-assets = { path = "crates/assets" }
+dotorama-sim = { path = "crates/sim" }
+dotorama-render = { path = "crates/render" }
+dotorama-engine = { path = "crates/engine" }
+dotorama-app = { path = "crates/app" }
+
+anyhow = "1.0.105"
+bytemuck = { version = "1.25", features = ["derive"] }
+env_logger = { version = "0.11", default-features = false }
+glam = { version = "0.34", features = ["bytemuck"] }
+hecs = "0.11"
+log = "0.4"
+png = "0.18"
+pollster = "1.0"
+schemars = "1.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+thiserror = "2.0"
+# egui 0.38과 같은 버전이어야 합니다 (docs/DECISIONS.md 2번).
+wgpu = "30.0.2"
+winit = "0.30.13"
+
+# 개발 빌드에서도 외부 라이브러리는 최적화해 렌더링이 느려지지 않게 합니다.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
+
+[workspace.lints.clippy]
+too_many_arguments = "allow"

@@ -1,0 +1,16 @@
+[package]
+name = "dotorama-sim"
+description = "고정 스텝 시뮬레이션"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+dotorama-scene.workspace = true
+glam.workspace = true
+hecs.workspace = true
+serde.workspace = true
