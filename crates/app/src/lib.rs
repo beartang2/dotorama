@@ -90,6 +90,15 @@ impl App {
     }
 }
 
+/// 실제로 그려야 하는 픽셀 크기.
+///
+/// iOS의 `inner_size`는 노치와 홈 막대를 뺀 크기인데, 그림은 화면 전체를 덮으므로
+/// 그대로 쓰면 가로로 늘어나 보입니다.
+fn drawable_size(window: &Window) -> [u32; 2] {
+    let size = if cfg!(target_os = "ios") { window.outer_size() } else { window.inner_size() };
+    [size.width, size.height]
+}
+
 struct Runner {
     app: App,
     project: Project,
@@ -118,9 +127,8 @@ impl Open {
             .with_inner_size(winit::dpi::LogicalSize::new(1280.0, 720.0))
             .with_min_inner_size(winit::dpi::LogicalSize::new(480.0, 320.0));
         let window = Arc::new(event_loop.create_window(attributes)?);
-        let size = window.inner_size();
-        let (gpu, screen) =
-            pollster::block_on(Screen::open(window.clone(), [size.width, size.height], true))?;
+        let size = drawable_size(&window);
+        let (gpu, screen) = pollster::block_on(Screen::open(window.clone(), size, true))?;
         let view = View::new(&gpu, screen.format());
         Ok(Self { window, gpu, screen, view, quality: Quality::default() })
     }
@@ -148,9 +156,6 @@ impl ApplicationHandler for Runner {
         self.controls.handle(&event, open.window.scale_factor() as f32);
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => {
-                open.screen.resize(&open.gpu, [size.width, size.height]);
-            }
             WindowEvent::RedrawRequested => self.frame(),
             _ => {}
         }
@@ -179,6 +184,13 @@ impl Runner {
         }
 
         let Some(open) = &mut self.window else { return };
+        // 크기 변경 이벤트에 기대지 않고 직접 확인합니다. iOS는 세로로 창을 만든 뒤 가로로 돌리는데,
+        // 그 사이의 이벤트를 놓치면 세로 그림이 가로로 늘어난 채 남습니다.
+        let size = drawable_size(&open.window);
+        if size != open.screen.size() {
+            open.screen.resize(&open.gpu, size);
+            log::info!("화면 크기: {}×{}", size[0], size[1]);
+        }
         let Some(frame) = open.screen.next(&open.gpu) else { return };
         let size = open.quality.internal_size(open.screen.size(), elapsed);
         open.view.render(&self.stage, self.clock.alpha(), &Shot::default(), &frame.view, size);
