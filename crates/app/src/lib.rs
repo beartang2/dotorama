@@ -129,6 +129,7 @@ impl Open {
         let window = Arc::new(event_loop.create_window(attributes)?);
         let size = drawable_size(&window);
         let (gpu, screen) = pollster::block_on(Screen::open(window.clone(), size, true))?;
+        log::info!("화면 크기: {}×{}, 형식 {:?}", size[0], size[1], screen.format());
         let view = View::new(&gpu, screen.format());
         Ok(Self { window, gpu, screen, view, quality: Quality::default() })
     }
