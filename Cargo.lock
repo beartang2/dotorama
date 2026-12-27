@@ -387,6 +387,7 @@ dependencies = [
  "anyhow",
  "dotorama-scene",
  "png",
+ "serde",
  "serde_json",
 ]
 

@@ -1,0 +1,148 @@
+use super::*;
+
+/// 가운데 벽(높이 2), 계단(0.5씩), 물이 있는 작은 지도
+fn scene(entities: &str) -> Scene {
+    Scene::from_json(&format!(
+        r#"{{
+          "name": "t", "tileset": "t.json",
+          "terrain": {{
+            "legend": {{"g": "grass", "w": "water"}},
+            "tiles":   ["gggggggg", "gggggggg", "gggggggg", "ggggggww"],
+            "heights": ["00000000", "00004000", "00123400", "00000000"]
+          }},
+          "entities": [{entities}]
+        }}"#
+    ))
+    .unwrap()
+}
+
+const HERO: &str = r#"{"id": "hero", "pos": [1.5, 1.5], "body": {"radius": 0.3},
+                       "mover": {"kind": "player", "speed": 3.0}}"#;
+
+fn world(scene: &Scene) -> World {
+    assert_eq!(scene.validate(), []);
+    World::new(scene, |tile| tile == "water")
+}
+
+fn run(world: &mut World, scene: &Scene, direction: Vec2, seconds: f32) {
+    for _ in 0..(seconds / STEP) as usize {
+        world.step(scene, Input { direction, run: false });
+    }
+}
+
+fn pos(world: &World, id: &str) -> Vec3 {
+    world.ecs.get::<&Position>(world.find(id).unwrap()).unwrap().now
+}
+
+#[test]
+fn walks_at_the_requested_speed() {
+    let scene = scene(&HERO.replace("[1.5, 1.5]", "[0.5, 0.5]"));
+    let mut world = world(&scene);
+    run(&mut world, &scene, Vec2::X, 1.0);
+    let x = pos(&world, "hero").x;
+    assert!((3.0..3.5).contains(&x), "1초에 약 3칸: {x}");
+}
+
+#[test]
+fn wall_stops_but_allows_sliding() {
+    let scene = scene(HERO);
+    let mut world = world(&scene);
+    run(&mut world, &scene, Vec2::X, 2.0);
+    let at = pos(&world, "hero");
+    assert!((3.6..=3.701).contains(&at.x), "벽(x=4) 앞에서 멈춤: {at}");
+    assert_eq!(at.y, 0.0);
+    run(&mut world, &scene, Vec2::new(1.0, -1.0), 2.0);
+    assert!(pos(&world, "hero").x > 5.0, "벽을 타고 돌아 나감");
+}
+
+#[test]
+fn climbs_half_steps_and_falls_off_ledges() {
+    let scene = scene(&HERO.replace("[1.5, 1.5]", "[0.5, 2.5]"));
+    let mut world = world(&scene);
+    run(&mut world, &scene, Vec2::X, 1.5);
+    let at = pos(&world, "hero");
+    assert!(at.y > 1.4, "반 칸 계단을 올라감: {at}");
+    run(&mut world, &scene, Vec2::X, 2.0);
+    let at = pos(&world, "hero");
+    assert!(at.x > 6.0 && at.y == 0.0, "반대편으로 떨어짐: {at}");
+}
+
+#[test]
+fn water_and_map_edge_block() {
+    let scene = scene(&HERO.replace("[1.5, 1.5]", "[4.5, 3.5]"));
+    let mut world = world(&scene);
+    run(&mut world, &scene, Vec2::new(1.0, 0.4), 2.0);
+    let at = pos(&world, "hero");
+    assert!(at.x <= 5.701 && at.z <= 3.701, "물과 지도 끝에서 멈춤: {at}");
+}
+
+#[test]
+fn bodies_push_apart_but_fixed_ones_stay() {
+    let tree = r#"{"id": "tree", "pos": [3.0, 0.5], "body": {"radius": 0.4, "fixed": true}}"#;
+    let scene = scene(&format!("{}, {tree}", HERO.replace("[1.5, 1.5]", "[0.5, 0.5]")));
+    let mut world = world(&scene);
+    run(&mut world, &scene, Vec2::X, 2.0);
+    let (hero, tree) = (pos(&world, "hero"), pos(&world, "tree"));
+    assert_eq!((tree.x, tree.z), (3.0, 0.5));
+    assert!(hero.distance(tree) > 0.69, "겹치지 않음: {hero}");
+}
+
+#[test]
+fn patrol_visits_points_and_skips_unreachable_ones() {
+    let guard = r#"{"id": "guard", "pos": [0.5, 0.5], "body": {"radius": 0.3},
+        "mover": {"kind": "patrol", "points": [[2.5, 0.5], [7.5, 3.5], [0.5, 1.5]],
+                  "speed": 2.0, "wait": 0.1}}"#;
+    let scene = scene(guard);
+    let mut world = world(&scene);
+    let mut reached = [false; 2];
+    for _ in 0..60 * 20 {
+        world.step(&scene, Input::default());
+        let at = pos(&world, "guard");
+        reached[0] |= at.distance(Vec3::new(2.5, 0.0, 0.5)) < 0.1;
+        reached[1] |= reached[0] && at.distance(Vec3::new(0.5, 0.0, 1.5)) < 0.1;
+    }
+    assert_eq!(reached, [true, true], "물속 지점은 건너뛰고 계속 순찰");
+}
+
+#[test]
+fn same_input_gives_identical_result() {
+    let cat = r#"{"id": "cat", "pos": [2.5, 0.8], "body": {"radius": 0.2},
+                  "mover": {"kind": "wander", "range": 2.0}}"#;
+    let scene = scene(&format!("{HERO}, {cat}"));
+    let play = || {
+        let mut world = world(&scene);
+        for i in 0..900 {
+            let direction = Vec2::from_angle(i as f32 * 0.02);
+            world.step(&scene, Input { direction, run: i % 100 > 50 });
+        }
+        world.actors()
+    };
+    assert_eq!(play(), play());
+}
+
+#[test]
+fn reload_keeps_the_player_where_they_are() {
+    let old = scene(HERO);
+    let mut world = world(&old);
+    run(&mut world, &old, Vec2::X, 0.5);
+    let before = pos(&world, "hero");
+
+    let mut new = old.clone();
+    new.environment.sun.elevation = 10.0;
+    let kept = world.reload(&old, &new, |t| t == "water");
+    assert_eq!(pos(&kept, "hero"), before);
+
+    new.entities[0].pos = [0.5, 0.5];
+    let moved = world.reload(&old, &new, |t| t == "water");
+    assert_eq!(pos(&moved, "hero"), Vec3::new(0.5, 0.0, 0.5), "파일에서 옮기면 그 위치로");
+}
+
+#[test]
+fn camera_settles_on_its_target() {
+    let mut scene = scene(HERO);
+    scene.camera.follow = Some("hero".into());
+    let mut world = world(&scene);
+    run(&mut world, &scene, Vec2::NEG_X, 1.0);
+    run(&mut world, &scene, Vec2::ZERO, 2.0);
+    assert!(world.camera.focus(1.0).distance(pos(&world, "hero")) < 0.01);
+}
