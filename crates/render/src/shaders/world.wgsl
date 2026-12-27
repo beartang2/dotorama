@@ -70,6 +70,33 @@ fn shore(at: vec2f) -> f32 {
     return gap;
 }
 
+fn hash(n: f32) -> f32 {
+    return fract(sin(n * 127.1) * 43758.547);
+}
+
+// 폭포: 세로 줄마다 다른 속도로 흘러내리는 도트
+fn fall_color(in: WorldOut) -> vec3f {
+    let texels = f32(textureDimensions(tiles).x);
+    let column = floor((in.position.x + in.position.z) * texels * 0.5);
+    let speed = 1.8 + hash(column) * 1.4;
+    let along = (floor(in.position.y * texels) / texels + globals.camera.w * speed) * 1.6 + hash(column + 9.0) * 7.0;
+    let segment = floor(along);
+    let streak = mix(hash(column * 3.7 + segment), hash(column * 3.7 + segment + 1.0), smoothstep(0.35, 0.65, fract(along)));
+
+    var s: Surface;
+    s.position = in.position;
+    s.normal = normalize(in.normal + vec3f(0.0, 0.6, 0.0));
+    s.albedo = mix(vec3f(0.05, 0.17, 0.30), vec3f(0.62, 0.80, 0.90), pow(streak, 2.2) * 0.8 + 0.08);
+    // 바닥에 부딪히는 곳은 하얗게 부서집니다.
+    let splash = (1.0 - smoothstep(0.56, 0.72 + streak * 0.12, in.openness)) * step(in.water, 2.5);
+    s.albedo = mix(s.albedo, vec3f(0.86, 0.93, 0.96), splash);
+    s.openness = mix(max(in.openness, 0.8), in.openness, step(2.5, in.water));
+    s.wrap = 0.5;
+    s.shadow_point = in.position;
+    s.sprite_shadows = 1.0;
+    return lit(s);
+}
+
 fn water_color(in: WorldOut, dx: vec2f, dy: vec2f) -> vec3f {
     let texels = f32(textureDimensions(tiles).x);
     let time = globals.camera.w;
@@ -122,7 +149,9 @@ fn fs_world(in: WorldOut) -> @location(0) vec4f {
     let dx = dpdx(in.uv);
     let dy = dpdy(in.uv);
     var color: vec3f;
-    if in.water > 0.5 {
+    if in.water > 1.5 {
+        color = fall_color(in);
+    } else if in.water > 0.5 {
         color = water_color(in, dx, dy);
     } else {
         let tile = tile_color(in.uv, in.layer, dx, dy);

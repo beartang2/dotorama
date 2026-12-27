@@ -623,6 +623,11 @@ def pine(seed):
                 if abs(dx) <= w + jag * 0.6:
                     v = 2.3 - dx / half * 1.1 - (y / height) * 1.6 + rng.uniform(-0.6, 0.6)
                     c.set(x, top + y, PINE[max(0, min(4, round(v)))])
+    # 가지 끝에서 떨어져 나온 점은 지웁니다.
+    for y in range(c.h):
+        for x in range(c.w):
+            if c.get(x, y)[3] and not (c.get(x - 1, y)[3] or c.get(x + 1, y)[3]):
+                c.set(x, y, CLEAR)
     c.outline(PINE[0])
     return c
 

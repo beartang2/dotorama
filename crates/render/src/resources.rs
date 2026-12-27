@@ -19,7 +19,7 @@ pub struct WorldVertex {
     pub layer: u32,
     /// 구석이 어두워지는 정도. 1이면 트인 곳
     pub openness: f32,
-    /// 1이면 물 표면
+    /// 0 = 땅, 1 = 물 표면, 2 = 아래에 물이나 땅이 있는 폭포, 3 = 지도 끝에서 떨어지는 폭포
     pub water: f32,
 }
 

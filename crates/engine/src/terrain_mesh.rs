@@ -21,7 +21,16 @@ struct Quad {
     normal: Vec3,
     layer: u32,
     openness: [f32; 4],
-    water: bool,
+    water: Water,
+}
+
+/// 값의 뜻은 [`WorldVertex::water`]에 있습니다.
+#[derive(Clone, Copy)]
+enum Water {
+    None = 0,
+    Surface = 1,
+    Fall = 2,
+    EdgeFall = 3,
 }
 
 impl Mesh {
@@ -34,7 +43,7 @@ impl Mesh {
                 uv: quad.uv[i],
                 layer: quad.layer,
                 openness: quad.openness[i],
-                water: f32::from(u8::from(quad.water)),
+                water: f32::from(quad.water as u8),
             });
         }
         // 구석 어두움이 한쪽 대각선으로만 번지지 않게, 더 고른 대각선으로 나눕니다.
@@ -116,7 +125,7 @@ fn top(mesh: &mut Mesh, ground: &Ground<'_>, tile: &TileDef, x: i32, z: i32, y: 
         normal: Vec3::Y,
         layer: pick(&tile.top, x, z, 0),
         openness: [open(-1, -1), open(1, -1), open(-1, 1), open(1, 1)],
-        water,
+        water: if water { Water::Surface } else { Water::None },
     });
 }
 
@@ -148,6 +157,11 @@ fn wall(
         Some(_) => 0.55 + 0.45 * ((y - bottom) / 0.9).clamp(0.0, 1.0),
         None => (1.0 + y.min(0.0) / -BASE).clamp(0.15, 1.0),
     };
+    let water = match (tile.kind, neighbor) {
+        (TileKind::Solid, _) => Water::None,
+        (TileKind::Water, Some(_)) => Water::Fall,
+        (TileKind::Water, None) => Water::EdgeFall,
+    };
     let point = |[ox, oz]: [f32; 2], y: f32| Vec3::new(x as f32 + ox, y, z as f32 + oz);
     let mut from = height;
     let mut row = 0;
@@ -164,7 +178,7 @@ fn wall(
             normal: Vec3::new(dx as f32, 0.0, dz as f32),
             layer: pick(set, x + dx * 7, z + dz * 7, row + 1),
             openness: [open_at(from), open_at(from), open_at(to), open_at(to)],
-            water: false,
+            water,
         });
         from = to;
         row += 1;
@@ -223,7 +237,7 @@ fn add_roof(mesh: &mut Mesh, tileset: &Tileset, entity: &Entity, roof: &Roof, y:
             normal,
             layer: cover,
             openness: [1.0; 4],
-            water: false,
+            water: Water::None,
         });
         mesh.quad(&Quad {
             corners: [
@@ -241,7 +255,7 @@ fn add_roof(mesh: &mut Mesh, tileset: &Tileset, entity: &Entity, roof: &Roof, y:
             normal: Vec3::Z * toward,
             layer: edge,
             openness: [0.8; 4],
-            water: false,
+            water: Water::None,
         });
     }
     for (wall_x, roof_x, side) in [(entity.pos[0], x0, -1.0), (entity.pos[0] + w, x1, 1.0)] {
@@ -259,7 +273,7 @@ fn add_roof(mesh: &mut Mesh, tileset: &Tileset, entity: &Entity, roof: &Roof, y:
             normal: Vec3::X * side,
             layer: gable,
             openness: [0.7, 0.7, 1.0, 1.0],
-            water: false,
+            water: Water::None,
         });
         // 지붕 옆 두께
         for toward in [1.0, -1.0] {
@@ -277,7 +291,7 @@ fn add_roof(mesh: &mut Mesh, tileset: &Tileset, entity: &Entity, roof: &Roof, y:
                 normal: Vec3::X * side,
                 layer: edge,
                 openness: [1.0; 4],
-                water: false,
+                water: Water::None,
             });
         }
     }
