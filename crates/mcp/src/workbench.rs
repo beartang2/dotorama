@@ -260,7 +260,11 @@ impl Workbench {
         });
         let mut player_path = Vec::new();
         for input in &request.inputs {
-            let frame = Input { direction: input.direction.vector().into(), run: input.run };
+            let frame = Input {
+                direction: input.direction.vector().into(),
+                run: input.run,
+                ..Default::default()
+            };
             for _ in 0..steps(input.seconds)? {
                 stage.step(frame);
             }

@@ -11,6 +11,12 @@ pub struct Gpu {
 #[derive(Debug)]
 pub struct GpuError(String);
 
+impl GpuError {
+    pub(crate) fn new(message: String) -> Self {
+        Self(message)
+    }
+}
+
 impl fmt::Display for GpuError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "그래픽 장치를 쓸 수 없습니다: {}", self.0)

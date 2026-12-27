@@ -11,6 +11,10 @@
     "idle": {
       "frames": [0],
       "fps": 8
+    },
+    "off": {
+      "frames": [1],
+      "fps": 8
     }
   }
 }

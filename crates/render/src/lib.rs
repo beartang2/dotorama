@@ -7,6 +7,7 @@ mod frame;
 mod gpu;
 mod passes;
 mod resources;
+mod screen;
 mod targets;
 mod uniforms;
 
@@ -14,8 +15,9 @@ pub use frame::{
     CameraView, FrameInput, MAX_LIGHTS, Particle, ParticleKind, PointLight, PostSettings,
     SpriteInstance,
 };
-pub use gpu::Gpu;
+pub use gpu::{Gpu, GpuError};
 pub use resources::{SheetUpload, TileLayer, WorldUpload, WorldVertex};
+pub use screen::{Screen, ScreenFrame};
 
 pub use wgpu;
 

@@ -22,6 +22,8 @@ pub struct Input {
     /// 이동 방향. x는 오른쪽, y는 화면 앞쪽(+Z). 길이 1을 넘으면 잘라 씁니다.
     pub direction: Vec2,
     pub run: bool,
+    /// 행동 버튼을 이번 스텝에 눌렀는지. 의미는 게임이 정합니다.
+    pub action: bool,
 }
 
 /// 씬에서 온 엔티티의 번호표. `Scene::entities`의 순서와 같습니다.
@@ -196,6 +198,11 @@ impl World {
 
     pub fn find(&self, id: &str) -> Option<hecs::Entity> {
         self.ids.get(id).copied()
+    }
+
+    /// 엔티티의 발밑 위치
+    pub fn position(&self, id: &str) -> Option<Vec3> {
+        self.ecs.get::<&Position>(self.find(id)?).ok().map(|p| p.now)
     }
 
     /// 시작부터 흐른 시간(초)

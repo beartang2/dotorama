@@ -633,17 +633,18 @@ def bush(tones, seed):
     return c
 
 
-def lamp_post():
+def lamp_post(lit):
     c = Canvas(14, 42)
+    glass = [rgb(f) for f in FLAME] if lit else ramp("#5b6480", "#4a5170", "#3c4160")
     iron, light, dark = rgb("#4a4a63"), rgb("#6d6f8c"), rgb("#2c2a3f")
     c.rect(6, 14, 7, 39, iron), c.rect(6, 14, 6, 39, light)
     c.rect(4, 38, 9, 39, iron), c.rect(3, 40, 10, 41, dark), c.rect(4, 38, 9, 38, light)
     c.rect(5, 13, 8, 14, dark)
     c.rect(4, 1, 9, 1, dark), c.rect(3, 2, 10, 3, iron), c.rect(3, 2, 10, 2, light), c.rect(6, 0, 7, 0, dark)
     c.rect(3, 4, 10, 12, dark)
-    c.rect(4, 4, 9, 11, rgb(FLAME[1]))
-    c.rect(5, 6, 8, 10, rgb(FLAME[0]))
-    c.rect(4, 4, 9, 4, rgb(FLAME[2])), c.rect(4, 11, 9, 11, rgb(FLAME[2]))
+    c.rect(4, 4, 9, 11, glass[1])
+    c.rect(5, 6, 8, 10, glass[0])
+    c.rect(4, 4, 9, 4, glass[2]), c.rect(4, 11, 9, 11, glass[2])
     return c
 
 
@@ -790,7 +791,7 @@ def stall():
     return c
 
 
-def prop(name, frames, glow=(), fps=8):
+def prop(name, frames, glow=(), fps=8, anims=None):
     """투명 여백 한 줄을 두른 뒤 저장합니다. 발밑은 여백 없이 바닥에 닿습니다."""
     w, h = frames[0].w + 2, frames[0].h + 1
     sheet = Image.new("RGBA", (w * len(frames), h), CLEAR)
@@ -800,7 +801,8 @@ def prop(name, frames, glow=(), fps=8):
     data = {"image": f"{name}.png", "frame": [w, h], "pixels_per_unit": 16}
     if glow:
         data["glow"] = list(glow)
-    data["anims"] = {"idle": {"frames": list(range(len(frames))), "fps": fps}}
+    anims = anims or {"idle": list(range(len(frames)))}
+    data["anims"] = {key: {"frames": value, "fps": fps} for key, value in anims.items()}
     write_json(f"sprites/{name}.json", data)
 
 
@@ -809,7 +811,7 @@ def make_props():
     prop("tree_autumn", [tree(AUTUMN, 4)])
     prop("pine", [pine(2)])
     prop("bush", [bush(LEAF, 3)])
-    prop("lamp", [lamp_post()], glow=FLAME)
+    prop("lamp", [lamp_post(True), lamp_post(False)], glow=FLAME, anims={"idle": [0], "off": [1]})
     prop("campfire", [campfire(i) for i in range(4)], glow=FLAME)
     prop("well", [well()])
     prop("barrel", [barrel()])

@@ -26,7 +26,7 @@ fn world(scene: &Scene) -> World {
 
 fn run(world: &mut World, scene: &Scene, direction: Vec2, seconds: f32) {
     for _ in 0..(seconds / STEP) as usize {
-        world.step(scene, Input { direction, run: false });
+        world.step(scene, Input { direction, ..Default::default() });
     }
 }
 
@@ -113,7 +113,7 @@ fn same_input_gives_identical_result() {
         let mut world = world(&scene);
         for i in 0..900 {
             let direction = Vec2::from_angle(i as f32 * 0.02);
-            world.step(&scene, Input { direction, run: i % 100 > 50 });
+            world.step(&scene, Input { direction, run: i % 100 > 50, ..Default::default() });
         }
         world.actors()
     };
