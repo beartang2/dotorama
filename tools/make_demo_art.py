@@ -826,6 +826,24 @@ def make_props():
     prop("stall", [stall()])
 
 
+def icon(path, sprite):
+    """1024픽셀 앱 아이콘. 밤하늘 바탕에 도트 하나를 크게 놓습니다."""
+    c = Canvas(64, 64)
+    sky = ramp("#1b1f3f", "#232850", "#2f3565", "#434a80")
+    for y in range(64):
+        for x in range(64):
+            d = math.hypot(x - 31.5, y - 26)
+            glow = 3 if d < 13 else 2 if d < 19 else 1 if d < 27 else 0
+            if glow and d > (13, 19, 27)[3 - glow] - 1.5 and (x + y) % 2:
+                glow -= 1
+            c.set(x, y, sky[glow])
+    c.rect(0, 53, 63, 63, GRASS[1]), c.rect(0, 53, 63, 53, GRASS[3])
+    for x in range(1, 64, 5):
+        c.set(x, 56 + x % 3 * 2, GRASS[3])
+    c.img.alpha_composite(sprite.img, (32 - sprite.w // 2, 57 - sprite.h))
+    c.img.resize((1024, 1024), Image.NEAREST).convert("RGB").save(path)
+
+
 def write_json(path, data):
     text = json.dumps(data, ensure_ascii=False, indent=2)
     import re
@@ -841,4 +859,6 @@ if __name__ == "__main__":
     make_people()
     make_cat()
     make_props()
+    icon(OUT.parent / "icon.png", lamp_post(True))
+    icon(OUT.parent.parent.parent / "crates/studio/icon.png", tree(AUTUMN, 4))
     print("완료:", OUT)

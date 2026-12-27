@@ -12,7 +12,7 @@ const MAX_SIDE: usize = 256;
 /// 이미지를 글자 줄과 팔레트로 바꿉니다. 많이 쓰인 색부터 A, B, C 순서입니다.
 pub fn to_rows(image: &Image) -> Result<(BTreeMap<char, Color>, Vec<String>)> {
     let mut counts: BTreeMap<[u8; 3], usize> = BTreeMap::new();
-    for pixel in image.pixels.chunks_exact(4).filter(|p| p[3] >= 128) {
+    for pixel in image.pixels.as_chunks::<4>().0.iter().filter(|p| p[3] >= 128) {
         *counts.entry([pixel[0], pixel[1], pixel[2]]).or_default() += 1;
     }
     ensure!(

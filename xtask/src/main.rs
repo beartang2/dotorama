@@ -2,6 +2,9 @@
 //!
 //! - `cargo xtask arch`: 크레이트 의존 방향을 검사하고 docs/ARCHITECTURE.md의 그림을 갱신
 //! - `cargo xtask arch --check`: 갱신하지 않고 검사만 (CI용)
+//! - `cargo xtask bundle <대상>`: 나눠 줄 수 있는 묶음을 dist/에 만들기
+
+mod bundle;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -27,12 +30,19 @@ fn main() -> Result<()> {
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["arch"] => arch(false),
         ["arch", "--check"] => arch(true),
-        _ => bail!("사용법: cargo xtask arch [--check]"),
+        ["bundle", target] => bundle::run(root(), target),
+        _ => bail!(
+            "사용법:\n  cargo xtask arch [--check]\n  cargo xtask bundle mac|windows|linux|ios-sim|ios"
+        ),
     }
 }
 
+fn root() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("xtask는 저장소 바로 아래에 있습니다")
+}
+
 fn arch(check_only: bool) -> Result<()> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let root = root();
     let rules: Rules = toml::from_str(&std::fs::read_to_string(root.join("architecture.toml"))?)?;
     let graph = actual_graph(root)?;
     verify(&graph, &rules)?;

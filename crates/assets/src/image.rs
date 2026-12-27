@@ -34,7 +34,7 @@ impl Image {
         let pixels = match info.color_type {
             png::ColorType::Rgba => buffer,
             png::ColorType::GrayscaleAlpha => {
-                buffer.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect()
+                buffer.as_chunks::<2>().0.iter().flat_map(|[v, a]| [*v, *v, *v, *a]).collect()
             }
             other => bail!("지원하지 않는 PNG 색 형식입니다: {other:?}"),
         };

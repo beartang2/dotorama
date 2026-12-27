@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "dotorama": {
+      "command": "cargo",
+      "args": ["run", "--quiet", "--release", "-p", "dotorama-mcp", "--", "serve", "games/lantern/assets"]
+    }
+  }
+}

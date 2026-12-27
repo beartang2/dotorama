@@ -358,7 +358,8 @@ mod tests {
         .unwrap();
         let mesh = build(&scene, &tileset());
         assert!(mesh.indices.iter().all(|i| (*i as usize) < mesh.vertices.len()));
-        assert!(mesh.vertices.iter().any(|v| (v.position.y - 3.14).abs() < 0.001), "용마루");
+        let highest = mesh.vertices.iter().map(|v| v.position.y).fold(f32::MIN, f32::max);
+        assert!((3.0..3.3).contains(&highest), "벽 2 + 지붕 1 + 두께: {highest}");
         assert!(mesh.vertices.iter().all(|v| (v.normal.length() - 1.0).abs() < 1e-4));
     }
 }

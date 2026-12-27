@@ -44,6 +44,23 @@ impl Stage {
         Ok(changes)
     }
 
+    /// 저장하기 전에 바뀐 모습을 미리 봅니다. 새로운 그림 파일은 읽지 않습니다.
+    pub fn preview(&mut self, scene: Scene) {
+        let roofs = |s: &Scene| -> Vec<_> {
+            s.entities.iter().filter(|e| e.roof.is_some()).cloned().collect()
+        };
+        if scene.terrain != self.scene.terrain || roofs(&scene) != roofs(&self.scene) {
+            self.revision += 1;
+        }
+        self.world = self.world.reload(&self.scene, &scene, |tile| self.assets.is_water(tile));
+        self.scene = scene;
+    }
+
+    /// 화면의 한 점(0~1)에 보이는 엔티티를 찾습니다.
+    pub fn pick(&self, at: [f32; 2], aspect: f32, shot: &Shot) -> Option<&str> {
+        extract::pick(self, at, aspect, shot)
+    }
+
     /// 1/60초 진행합니다.
     pub fn step(&mut self, input: Input) {
         self.world.step(&self.scene, input);

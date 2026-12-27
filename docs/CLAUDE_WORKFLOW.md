@@ -1,0 +1,57 @@
+# Claude와 함께 쓰기
+
+## 준비
+
+### Claude Code (저장소를 받은 경우)
+
+```bash
+cargo build --release -p dotorama-mcp   # 처음 한 번. 안 해 두면 첫 연결이 오래 걸립니다
+claude                                  # 저장소 폴더에서 실행하면 .mcp.json이 자동으로 잡힙니다
+```
+
+### 맥 앱만 받은 경우 (Rust 설치 불필요)
+
+도구 서버가 Studio 앱 안에 들어 있습니다. 자기 프로젝트의 에셋 폴더를 가리키게 등록하세요.
+
+```bash
+claude mcp add dotorama -- \
+  "/Applications/Dotorama Studio.app/Contents/MacOS/dotorama-mcp" serve ~/내게임/assets
+```
+
+## 같이 작업하는 모습
+
+1. Studio에서 같은 에셋 폴더를 열어 둡니다.
+2. Claude에게 말합니다. "광장 오른쪽에 등불을 하나 더 놓고, 해 질 녘 분위기로 바꿔 줘"
+3. Claude가 `scene_edit`으로 저장하면 Studio 화면이 바로 바뀌고, 아래 기록에 무엇이 바뀌었는지 나옵니다.
+4. 마음에 안 드는 값은 Studio에서 슬라이더로 직접 고칩니다. 놓는 순간 저장되므로 Claude도 바뀐 값을 봅니다.
+
+되돌리고 싶으면 Git으로 되돌리면 됩니다. 씬은 텍스트 파일 하나입니다.
+
+## 도구
+
+| 도구 | 하는 일 |
+|---|---|
+| `overview` | 씬, 타일, 스프라이트, 애니메이션 목록 |
+| `scene_read` | 씬 또는 엔티티 하나 읽기 |
+| `scene_edit` | 추가, 수정, 삭제, 환경, 카메라, 지형 칠하기. 하나라도 틀리면 전부 취소 |
+| `scene_schema` | 씬 형식 전체 |
+| `screenshot` | 원하는 위치와 거리에서 찍기 |
+| `play` | 입력을 넣어 실행하고 위치를 숫자로 확인 |
+| `sprite_read` | 도트 그림을 글자 격자로 읽기 |
+| `sprite_write` | 글자 격자로 도트 그림 만들기 |
+
+## 도트 그림을 글자로
+
+Claude는 이런 식으로 그림을 직접 만들고 고칩니다.
+
+```json
+{
+  "name": "gem",
+  "palette": {"o": "#223344", "g": "#66ddaa", "w": "#e8fff4"},
+  "frames": [["..oo..", ".owgo.", "oggggo", ".oggo.", "..oo.."]],
+  "anims": {"idle": {"frames": [0]}},
+  "glow": ["#66ddaa"]
+}
+```
+
+움직이는 캐릭터는 `idle_down`, `idle_up`, `idle_side`, `walk_down`, `walk_up`, `walk_side`를 만들어 두면 방향에 맞춰 자동으로 바뀝니다. `side`는 오른쪽을 보게 그리면 왼쪽은 뒤집어 씁니다. 없는 이름은 `walk`, `idle` 순서로 대신합니다.

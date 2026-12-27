@@ -5,9 +5,16 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # 렌더링 테스트를 건너뛰지 않고 반드시 실행합니다.
+  DOTORAMA_REQUIRE_GPU: 1
 
 jobs:
   check:
@@ -19,7 +26,93 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - name: 소프트웨어 Vulkan
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
       - run: cargo xtask arch --check
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - run: cargo run -p dotorama-mcp -- check games/lantern/assets
+
+  desktop:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux, os: ubuntu-22.04 }
+          - { target: windows, os: windows-latest }
+          - { target: mac, os: macos-latest }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target == 'mac' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+      - name: 소프트웨어 Vulkan
+        if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+      - name: 묶음 만들기
+        run: cargo xtask bundle ${{ matrix.target }}
+      - name: 이 플랫폼의 그래픽으로 실제 렌더링
+        run: |
+          cargo test --release -p dotorama-engine -p dotorama-sim
+          cargo run --release -p dotorama-mcp -- shot games/lantern/assets village out/${{ matrix.target }}.png
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: screenshot-${{ matrix.target }}
+          path: out/*.png
+      # 맥 앱의 실행 권한과 서명을 지키려면 ditto로 묶어야 합니다.
+      - name: 압축 (mac)
+        if: matrix.target == 'mac'
+        run: cd dist && for d in dotorama-*; do ditto -c -k --keepParent "$d" "$d.zip" && rm -rf "$d"; done
+      - name: 압축 (linux)
+        if: matrix.target == 'linux'
+        run: cd dist && for d in dotorama-*; do tar czf "$d.tar.gz" "$d" && rm -rf "$d"; done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dotorama-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  ios:
+    name: ios
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo xtask bundle ios-sim
+      - run: cargo xtask bundle ios
+      - name: 시뮬레이터에서 실행하고 화면 찍기
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          phones = [d for ds in json.load(sys.stdin)['devices'].values() for d in ds if 'iPhone' in d['name']]
+          print(phones[-1]['udid'])")
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" dist/lantern-*-ios-simulator/Lantern.app
+          xcrun simctl launch --console-pty "$DEVICE" io.github.beartang2.lantern > launch.log 2>&1 &
+          sleep 40
+          mkdir -p out
+          xcrun simctl io "$DEVICE" screenshot out/ios.png
+          cat launch.log
+          # 40초 뒤에도 살아 있어야 합니다.
+          xcrun simctl spawn "$DEVICE" launchctl list | grep io.github.beartang2.lantern
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: screenshot-ios
+          path: out/*.png
+      - name: 압축
+        run: cd dist && for d in lantern-*; do ditto -c -k --keepParent "$d" "$d.zip" && rm -rf "$d"; done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: lantern-ios
+          path: dist/*
+          if-no-files-found: error

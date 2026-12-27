@@ -1,0 +1,29 @@
+# Dotorama
+
+도트 2.5D(HD-2D 계열) 게임 엔진. Rust 2024, wgpu 30. 구조는 docs/ARCHITECTURE.md, 이유는 docs/DECISIONS.md.
+
+## 자주 쓰는 명령
+
+```bash
+cargo test --workspace                       # 전체 테스트 (그래픽 장치가 없으면 렌더링 테스트는 건너뜀)
+cargo clippy --workspace --all-targets       # 경고 0개를 유지
+cargo fmt --all
+cargo xtask arch                             # 의존 방향 검사 + 구조 그림 갱신
+cargo run -p dotorama-mcp -- shot games/lantern/assets village out/shot.png --sharp
+cargo run -p dotorama-mcp -- play games/lantern/assets village right:2,up:1
+```
+
+## 지켜야 할 것
+
+- **아래층은 위층을 모릅니다.** 의존을 추가하면 `cargo xtask arch`를 실행하세요. `architecture.toml`의 규칙을 바꾸려면 docs/DECISIONS.md에 이유를 남기세요.
+- `scene`과 `sim`에는 그래픽, 파일, 시계, 진짜 난수를 넣지 않습니다. 같은 입력이면 같은 결과가 나와야 합니다.
+- 씬 형식에 필드를 추가하면 `validate.rs`의 검사와 테스트도 함께 추가합니다. 오류 문구는 어디를 어떻게 고칠지 알려 줘야 합니다.
+- `uniforms.rs`와 `common.wgsl`, `post.wgsl`의 구조체는 필드 순서까지 같아야 합니다.
+- wgpu는 egui와 같은 버전이어야 합니다.
+- 화면에 영향을 주는 변경은 `shot`으로 찍어 눈으로 확인한 뒤 끝냅니다. 밝을 때와 어두울 때를 모두 보세요.
+- 주석과 문서는 한국어로, "무엇"보다 "왜"를 적습니다.
+
+## 씬을 고칠 때
+
+`dotorama` MCP 도구가 있으면 파일을 직접 고치지 말고 `scene_edit`을 쓰세요. 저장 전에 검증합니다.
+순서: `overview` → `scene_edit` → `screenshot`(sharp로 배치 확인) → `play`(충돌과 이동 확인).

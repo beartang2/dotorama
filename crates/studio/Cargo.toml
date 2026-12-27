@@ -12,7 +12,11 @@ workspace = true
 [dependencies]
 dotorama-engine.workspace = true
 anyhow.workspace = true
+egui = "0.38"
+egui-wgpu = { version = "0.38", default-features = false }
+egui-winit = { version = "0.38", default-features = false, features = ["clipboard", "wayland", "x11"] }
 env_logger.workspace = true
 log.workspace = true
 pollster.workspace = true
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal", "wayland"] }
 winit.workspace = true

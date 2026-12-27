@@ -56,9 +56,8 @@ impl Sheet {
         } else {
             normals::bevel(&color, def.frame)
         };
-        for (normal, pixel) in
-            normal_glow.pixels.chunks_exact_mut(4).zip(color.pixels.chunks_exact(4))
-        {
+        let normals = normal_glow.pixels.as_chunks_mut::<4>().0.iter_mut();
+        for (normal, pixel) in normals.zip(color.pixels.as_chunks::<4>().0) {
             let glows = pixel[3] > 0 && def.glow.iter().any(|c| c.0 == pixel[..3]);
             normal[3] = if glows { 255 } else { 0 };
         }
@@ -107,7 +106,7 @@ impl Tiles {
             .flat_map(|row| (0..image.width / size).map(move |col| (col, row)))
             .map(|(col, row)| {
                 let mut tile = image.crop(col * size, row * size, size, size);
-                for pixel in tile.pixels.chunks_exact_mut(4) {
+                for pixel in tile.pixels.as_chunks_mut::<4>().0 {
                     let glows = def.glow.iter().any(|c| c.0 == pixel[..3]);
                     pixel[3] = if glows { 0 } else { 255 };
                 }

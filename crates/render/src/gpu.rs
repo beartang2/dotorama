@@ -121,7 +121,7 @@ impl Gpu {
             wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
         );
         if bgra {
-            out.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
+            out.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.swap(0, 2));
         }
         out
     }
