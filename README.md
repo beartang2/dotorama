@@ -2,7 +2,9 @@
 
 **도트(dot) + 디오라마(diorama).** 3D 무대에 도트 캐릭터를 세우는 2.5D(HD-2D 계열) 전용 게임 엔진입니다. Rust와 wgpu로 만들고, Claude가 직접 씬을 고치고 실행하고 화면을 확인할 수 있게 설계했습니다.
 
-> 상태: v0.1 개발 중
+![데모 게임 등불 마을](docs/images/village.jpg)
+
+> 상태: v0.1. 데모 게임이 Windows(DX12), Mac(Metal), Linux(Vulkan), iOS 시뮬레이터에서 빌드되고 실행되는 것을 CI로 확인합니다.
 
 ## 구성
 
@@ -25,9 +27,11 @@ cargo run --release -p dotorama-studio -- games/lantern/assets
 cargo run --release -p dotorama-mcp -- shot games/lantern/assets village out.png
 ```
 
-Linux에서는 `libasound2-dev` 없이도 되지만 Vulkan 드라이버가 필요합니다.
+처음 빌드는 몇 분 걸립니다. Linux에서는 Vulkan 드라이버가 필요합니다. 설치 없이 바로 써 보려면 [Actions](https://github.com/beartang2/dotorama/actions)의 최근 실행에서 `dotorama-mac` 같은 묶음을 받으세요.
 
 ## Claude 연결
+
+![Studio를 켜 둔 채 Claude가 씬을 고친 뒤](docs/images/studio.jpg)
 
 저장소를 Claude Code로 열면 `.mcp.json` 덕분에 `dotorama` 도구가 자동으로 잡힙니다. 자세한 사용법은 [docs/CLAUDE_WORKFLOW.md](docs/CLAUDE_WORKFLOW.md)에 있습니다.
 
@@ -36,4 +40,6 @@ Linux에서는 `libasound2-dev` 없이도 되지만 Vulkan 드라이버가 필�
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): 구조와 다이어그램
 - [RESEARCH.md](docs/RESEARCH.md): 검토한 논문과 채택 여부
 - [DECISIONS.md](docs/DECISIONS.md): 왜 이렇게 만들었는지
+- [CLAUDE_WORKFLOW.md](docs/CLAUDE_WORKFLOW.md): Claude와 함께 작업하기
+- [BUILD.md](docs/BUILD.md): 빌드, 설치, 아이폰에 올리기
 - [ROADMAP.md](docs/ROADMAP.md): 지금 되는 것과 다음에 할 것

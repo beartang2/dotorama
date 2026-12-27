@@ -55,6 +55,11 @@
 - 블룸은 [Next Generation Post Processing in Call of Duty: Advanced Warfare](https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/)의 단계별 축소와 확대 방식입니다. 작은 불빛이 움직여도 번짐이 깜빡이지 않습니다.
 - 톤 매핑은 [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral)입니다. 영화풍 곡선은 색을 바꾸지만 이 방식은 일정 밝기까지 원래 색을 유지합니다. 도트 그래픽은 팔레트가 곧 디자인이라 색 보존을 우선했습니다.
 
+## 그 밖에 쓴 기법
+
+- **피사계 심도:** 황금각 나선으로 주변을 모으는 한 번짜리 흐림 (Dennis Gustafsson, 2018). 앞의 선명한 물체가 뒤로 번지지 않게 표본 크기를 제한합니다. 적용: `post.wgsl`의 `fs_gather`
+- **안개 속 빛무리:** 시선을 따라 점 조명의 빛을 적분하는 닫힌 식 (Miles Macklin, 2010). 단계별로 쪼개 계산하지 않아 쌉니다. 적용: `lighting.wgsl`의 `apply_fog`
+
 ## 고정 시간 간격
 
 시뮬레이션은 항상 1/60초 단위로만 진행하고 화면은 두 상태 사이를 보간합니다. 컴퓨터 속도와 관계없이 같은 입력이면 같은 결과가 나오기 때문에, Claude가 "오른쪽으로 2초 이동"을 실행해 결과를 숫자로 확인할 수 있습니다.
