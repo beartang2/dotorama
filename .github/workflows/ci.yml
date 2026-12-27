@@ -52,13 +52,30 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: 소프트웨어 Vulkan
         if: matrix.target == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb libxkbcommon-x11-0
       - name: 묶음 만들기
         run: cargo xtask bundle ${{ matrix.target }}
       - name: 이 플랫폼의 그래픽으로 실제 렌더링
         run: |
           cargo test --release -p dotorama-engine -p dotorama-sim
           cargo run --release -p dotorama-mcp -- shot games/lantern/assets village out/${{ matrix.target }}.png
+      - name: 묶음 속 앱이 켜지는지 확인
+        shell: bash
+        run: |
+          cd dist/dotorama-*
+          case "${{ matrix.target }}" in
+            mac)
+              codesign --verify --strict "Dotorama Studio.app" "Lantern Village.app"
+              ../../tools/smoke.sh "./Lantern Village.app/Contents/MacOS/lantern" \
+                "./Dotorama Studio.app/Contents/MacOS/dotorama-studio"
+              # 데모는 앱 밖으로 복사해서 열어야 서명이 유지됩니다.
+              test -f ~/Dotorama/lantern-demo/scenes/village.json
+              codesign --verify --strict "Dotorama Studio.app"
+              ;;
+            windows) ../../tools/smoke.sh ./lantern.exe ./dotorama-studio.exe ;;
+            linux) xvfb-run -a ../../tools/smoke.sh ./lantern ./dotorama-studio ;;
+          esac
+          rm -f smoke.log
       - uses: actions/upload-artifact@v6
         if: always()
         with:
