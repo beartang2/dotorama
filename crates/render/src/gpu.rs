@@ -22,7 +22,11 @@ impl std::error::Error for GpuError {}
 impl Gpu {
     /// 창 없이 엽니다.
     pub async fn headless() -> Result<Self, GpuError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            // OpenGL은 화면 없이 열 때 오류 기록만 남기므로 뺍니다.
+            backends: wgpu::Backends::PRIMARY,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
         Self::open(&instance, None).await
     }
 
