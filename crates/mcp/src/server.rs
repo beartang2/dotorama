@@ -93,7 +93,7 @@ fn picture(image: &Image) -> Result<ContentBlock> {
 #[tool_router]
 impl Server {
     #[tool(
-        description = "프로젝트에 무엇이 있는지 봅니다: 씬, 타일 이름, 스프라이트와 애니메이션. \
+        description = "프로젝트에 무엇이 있는지 봅니다: 씬, 타일 이름, 스프라이트와 애니메이션, 소리. \
                           다른 도구를 쓰기 전에 먼저 부르세요."
     )]
     async fn overview(&self) -> CallToolResult {

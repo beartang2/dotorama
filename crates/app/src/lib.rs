@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use dotorama_engine::audio::Speaker;
 use dotorama_engine::render::{Gpu, Screen};
 use dotorama_engine::{Clock, Meter, Project, Shot, Stage, Target, View};
 use winit::application::ApplicationHandler;
@@ -120,6 +121,7 @@ struct Open {
     screen: Screen,
     view: View,
     quality: Quality,
+    speaker: Speaker,
 }
 
 impl Open {
@@ -137,7 +139,14 @@ impl Open {
         let (gpu, screen) = pollster::block_on(Screen::open(window.clone(), size, true))?;
         log::info!("화면 크기: {}×{}, 형식 {:?}", size[0], size[1], screen.format());
         let view = View::new(&gpu, screen.format());
-        Ok(Self { window, gpu, screen, view, quality: Quality::default() })
+        Ok(Self {
+            window,
+            gpu,
+            screen,
+            view,
+            quality: Quality::default(),
+            speaker: Speaker::default(),
+        })
     }
 }
 
@@ -192,6 +201,10 @@ impl Runner {
         }
 
         let Some(open) = &mut self.window else { return };
+        if open.speaker.muted() != self.controls.muted {
+            open.speaker.set_muted(self.controls.muted);
+        }
+        open.speaker.play(&self.stage.mix());
         // 크기 변경 이벤트에 기대지 않고 직접 확인하면, 회전하거나 창을 옮기는 사이에 놓치지 않습니다.
         let size = drawable_size(&open.window);
         if size != open.screen.size() {

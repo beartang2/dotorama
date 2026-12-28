@@ -17,6 +17,7 @@ dotorama-render = { path = "crates/render" }
 dotorama-engine = { path = "crates/engine" }
 dotorama-app = { path = "crates/app" }
 dotorama-ui = { path = "crates/ui" }
+dotorama-audio = { path = "crates/audio" }
 
 anyhow = "1.0.105"
 bytemuck = { version = "1.25", features = ["derive"] }
@@ -29,6 +30,7 @@ pollster = "1.0"
 schemars = "1.2"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["preserve_order"] }
+tempfile = "3"
 thiserror = "2.0"
 # egui 0.38과 같은 버전이어야 합니다 (docs/DECISIONS.md 2번).
 wgpu = "30.0.2"

@@ -30,6 +30,7 @@ flowchart TB
     sim
     render
     ui
+    audio
   end
   subgraph L0["데이터"]
     scene
@@ -37,6 +38,7 @@ flowchart TB
   app --> engine
   assets --> scene
   engine --> assets
+  engine --> audio
   engine --> render
   engine --> scene
   engine --> sim

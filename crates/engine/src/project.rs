@@ -5,6 +5,7 @@ use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 use dotorama_assets::{Sheet, Tiles};
+use dotorama_audio::Clip;
 use dotorama_scene::{Mover, Scene, TileKind};
 
 /// 게임 하나의 에셋 폴더.
@@ -14,6 +15,7 @@ use dotorama_scene::{Mover, Scene, TileKind};
 ///   scenes/village.json
 ///   tiles/village.json, village.png
 ///   sprites/hero.json, hero.png
+///   sounds/music.ogg
 /// ```
 #[derive(Clone, Debug)]
 pub struct Project {
@@ -92,7 +94,7 @@ impl Project {
             for path in paths {
                 if path.is_dir() {
                     visit(&path, hasher);
-                } else if path.extension().is_some_and(|e| e == "json" || e == "png")
+                } else if path.extension().is_some_and(|e| ASSET_KINDS.iter().any(|k| e == *k))
                     && let Ok(meta) = path.metadata()
                 {
                     path.hash(hasher);
@@ -107,6 +109,9 @@ impl Project {
     }
 }
 
+/// 바뀌면 다시 읽을 파일들
+const ASSET_KINDS: [&str; 4] = ["json", "png", "ogg", "wav"];
+
 fn check(scene: &Scene) -> Result<()> {
     let problems = scene.validate();
     if !problems.is_empty() {
@@ -116,11 +121,13 @@ fn check(scene: &Scene) -> Result<()> {
     Ok(())
 }
 
-/// 씬 하나가 쓰는 그림들
+/// 씬 하나가 쓰는 그림과 소리
 pub struct Assets {
     pub tiles: Tiles,
     pub sheets: Vec<Sheet>,
     index: BTreeMap<String, usize>,
+    clips: BTreeMap<String, Clip>,
+    project: Project,
 }
 
 impl Assets {
@@ -171,7 +178,27 @@ impl Assets {
                 );
             }
         }
-        Ok(Self { tiles, sheets, index })
+        let mut assets =
+            Self { tiles, sheets, index, clips: BTreeMap::new(), project: project.clone() };
+        for (place, file) in sound_files(scene, &assets.tiles) {
+            assets.clip(&file).context(place)?;
+        }
+        Ok(assets)
+    }
+
+    /// 소리 파일을 찾습니다. 처음 쓰는 파일이면 열어서 확인합니다.
+    pub fn clip(&mut self, file: &str) -> Result<Clip> {
+        if let Some(clip) = self.clips.get(file) {
+            return Ok(clip.clone());
+        }
+        let clip = Clip::open(&self.project.path(file)?)?;
+        self.clips.insert(file.to_owned(), clip.clone());
+        Ok(clip)
+    }
+
+    /// 이미 확인한 소리만 찾습니다.
+    pub fn known_clip(&self, file: &str) -> Option<&Clip> {
+        self.clips.get(file)
     }
 
     pub fn sheet(&self, path: &str) -> Option<(usize, &Sheet)> {
@@ -182,6 +209,26 @@ impl Assets {
     pub fn is_water(&self, tile: &str) -> bool {
         self.tiles.def.tiles.get(tile).is_some_and(|t| t.kind == TileKind::Water)
     }
+}
+
+/// 씬이 가리키는 소리 파일 (적힌 자리, 파일)
+fn sound_files(scene: &Scene, tiles: &Tiles) -> Vec<(String, String)> {
+    let audio = &scene.audio;
+    let scene_wide = audio
+        .music
+        .iter()
+        .map(|t| ("audio.music".to_owned(), t))
+        .chain(audio.ambience.iter().enumerate().map(|(i, t)| (format!("audio.ambience[{i}]"), t)))
+        .chain(audio.text.iter().map(|t| ("audio.text".to_owned(), t)))
+        .map(|(place, track)| (place, track.file.clone()));
+    let placed = scene
+        .entities
+        .iter()
+        .filter_map(|e| Some((format!("{}.sound", e.id), e.sound.as_ref()?.file.clone())));
+    let steps = scene.terrain.legend.values().filter_map(|name| {
+        Some((format!("타일 `{name}`.step"), tiles.def.tiles.get(name)?.step.clone()?))
+    });
+    scene_wide.chain(placed).chain(steps).collect()
 }
 
 #[cfg(test)]

@@ -53,6 +53,7 @@ impl Game for Lantern {
         if let Some(sprite) = &mut lamp.sprite {
             sprite.anim = anim.into();
         }
+        stage.play("sounds/lamp.ogg", hero);
     }
 }
 

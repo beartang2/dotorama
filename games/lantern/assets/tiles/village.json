@@ -8,24 +8,29 @@
     "grass": {
       "top": [0, 1, 24, 1, 24, 2],
       "side": [3],
-      "side_top": [4]
+      "side_top": [4],
+      "step": "sounds/step_grass.ogg"
     },
     "path": {
       "top": [5, 6],
-      "side": [3]
+      "side": [3],
+      "step": "sounds/step_dirt.ogg"
     },
     "cobble": {
       "top": [7, 8],
-      "side": [9]
+      "side": [9],
+      "step": "sounds/step_stone.ogg"
     },
     "brick": {
       "top": [7, 8],
       "side": [9],
-      "side_top": [10]
+      "side_top": [10],
+      "step": "sounds/step_stone.ogg"
     },
     "soil": {
       "top": [23],
-      "side": [3]
+      "side": [3],
+      "step": "sounds/step_dirt.ogg"
     },
     "water": {
       "top": [11],
@@ -34,7 +39,8 @@
     },
     "planks": {
       "top": [21],
-      "side": [22]
+      "side": [22],
+      "step": "sounds/step_wood.ogg"
     },
     "wall": {
       "top": [13],

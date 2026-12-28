@@ -1,6 +1,7 @@
 //! 데모 에셋으로 조립 층 전체를 확인합니다.
 
 use dotorama_engine::render::{Gpu, wgpu};
+use dotorama_engine::sim::Input;
 use dotorama_engine::{Project, Shot, Stage, View};
 
 fn demo() -> (Project, Stage) {
@@ -17,6 +18,40 @@ fn clicking_the_middle_of_the_screen_finds_the_followed_hero() {
     let lamp = stage.scene.entity("lamp_hill").unwrap().pos;
     let shot = Shot { at: Some(lamp), distance: Some(8.0), ..Default::default() };
     assert_eq!(stage.pick([0.5, 0.5], 1.0, &shot), Some("lamp_hill"));
+}
+
+#[test]
+fn walking_and_places_make_the_right_sounds() {
+    let (_, mut stage) = demo();
+    let names = |stage: &mut Stage| -> (Vec<String>, Vec<String>) {
+        let name = |c: &dotorama_engine::audio::Clip| {
+            c.path().file_stem().unwrap().to_string_lossy().into_owned()
+        };
+        let mix = stage.mix();
+        (
+            mix.loops.iter().map(|l| name(&l.clip)).collect(),
+            mix.hits.iter().map(|h| name(&h.clip)).collect(),
+        )
+    };
+    let (loops, hits) = names(&mut stage);
+    assert!(loops.contains(&"music_village".into()) && loops.contains(&"night".into()));
+    assert!(!loops.contains(&"waterfall".into()), "멀리 있는 폭포는 들리지 않음");
+    assert!(hits.is_empty());
+
+    // 흙길에서 돌바닥 광장으로 올라갑니다.
+    let up = Input { direction: [0.0, -1.0].into(), ..Default::default() };
+    (0..60).for_each(|_| stage.step(up));
+    let (_, hits) = names(&mut stage);
+    assert!(hits.contains(&"step_dirt".into()) && hits.contains(&"step_stone".into()), "{hits:?}");
+    assert!(names(&mut stage).1.is_empty(), "효과음은 한 번만 나감");
+
+    // 폭포로 가는 다리 근처
+    let mut near = stage.scene.clone();
+    near.entities.iter_mut().find(|e| e.id == "hero").unwrap().pos = [26.0, 12.5];
+    stage.preview(near);
+    let (loops, _) = names(&mut stage);
+    assert!(loops.contains(&"waterfall".into()) && loops.contains(&"stream".into()), "{loops:?}");
+    assert_eq!(loops.iter().filter(|l| *l == "stream").count(), 1, "같은 소리는 하나로 합침");
 }
 
 /// 진짜로 그려 보고, 화면이 비어 있지 않은지와 등불이 주변을 밝히는지 확인합니다.

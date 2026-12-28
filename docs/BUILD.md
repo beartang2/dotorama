@@ -4,11 +4,19 @@
 
 | 대상 | 빌드하는 곳 | 결과 |
 |---|---|---|
-| `mac` | macOS | `Dotorama Studio.app`, `Lantern Village.app` (Apple Silicon + Intel) |
+| `mac` | macOS | `Dotorama Studio.app`, `Lantern Village.app` (Apple Silicon + Intel, macOS 14.2 이상) |
 | `windows` | Windows | 실행 파일과 `assets` 폴더 |
 | `linux` | Linux | 실행 파일과 `assets` 폴더 |
 | `ios-sim` | macOS + Xcode | 시뮬레이터용 `Lantern.app` |
 | `ios` | macOS + Xcode | 아이폰용 `Lantern.app` (서명 전) |
+
+Linux에서 빌드하려면 소리와 게임패드 개발 파일이 필요합니다.
+
+```bash
+sudo apt install libasound2-dev libudev-dev
+```
+
+묶음에는 글꼴 라이선스(`licenses/`)가 함께 들어갑니다. 나눠 줄 때 지우지 마세요.
 
 ## 맥에서 처음 열 때
 

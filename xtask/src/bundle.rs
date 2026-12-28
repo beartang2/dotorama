@@ -187,7 +187,8 @@ impl MacApp<'_> {
             ("CFBundlePackageType", text("APPL")),
             ("CFBundleShortVersionString", text(VERSION)),
             ("CFBundleVersion", text(VERSION)),
-            ("LSMinimumSystemVersion", text("12.0")),
+            // 소리 라이브러리(cpal 0.18)가 요구하는 가장 낮은 버전
+            ("LSMinimumSystemVersion", text("14.2")),
             ("NSHighResolutionCapable", "<true/>".into()),
         ])
     }

@@ -4,6 +4,7 @@ use dotorama_scene::{Change, Scene, diff};
 use dotorama_sim::{Input, World};
 
 use crate::extract::{self, Shot};
+use crate::mix::Cues;
 use crate::project::{Assets, Project};
 
 /// 게임마다 다른 규칙을 넣는 자리. 고정 스텝마다 월드가 움직이기 직전에 불립니다.
@@ -18,6 +19,9 @@ pub struct Stage {
     pub assets: Assets,
     /// 그림이나 지형이 바뀔 때마다 커집니다. [`crate::View`]가 다시 올릴지 판단합니다.
     pub(crate) revision: u64,
+    pub(crate) cues: Cues,
+    /// 이번 대화에서 나온 글자 수
+    pub(crate) letters: u32,
 }
 
 impl Stage {
@@ -28,7 +32,7 @@ impl Stage {
     pub fn new(project: &Project, scene: Scene) -> Result<Self> {
         let assets = Assets::load(project, &scene)?;
         let world = World::new(&scene, |tile| assets.is_water(tile));
-        Ok(Self { scene, world, assets, revision: 1 })
+        Ok(Self { scene, world, assets, revision: 1, cues: Cues::default(), letters: 0 })
     }
 
     /// 파일이 바뀐 뒤 다시 읽습니다. 바뀌지 않은 캐릭터는 지금 자리에 그대로 있습니다.
@@ -64,6 +68,7 @@ impl Stage {
     /// 1/60초 진행합니다.
     pub fn step(&mut self, input: Input) {
         self.world.step(&self.scene, input);
+        self.listen();
     }
 
     /// 지금 상태를 렌더러가 이해하는 모양으로 뽑습니다.

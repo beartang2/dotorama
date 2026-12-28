@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use dotorama_engine::audio::{Mix, Speaker};
 use dotorama_engine::scene::{Change, Scene, diff};
 use dotorama_engine::sim::Input;
 use dotorama_engine::{Clock, Project, Stage};
@@ -18,6 +19,7 @@ pub struct Session {
     pub scene: String,
     pub stage: Stage,
     pub playing: bool,
+    pub speaker: Speaker,
     pub log: VecDeque<Entry>,
     /// 지금 파일에 있는 문제. 고칠 때까지 마지막으로 멀쩡했던 씬을 보여 줍니다.
     pub problem: Option<String>,
@@ -46,6 +48,7 @@ impl Session {
             scene,
             stage,
             playing: true,
+            speaker: Speaker::default(),
             log: VecDeque::new(),
             problem: None,
             clock: Clock::default(),
@@ -87,6 +90,9 @@ impl Session {
                 self.stage.step(input);
             }
         }
+        // 멈추면 소리도 서서히 멈춥니다.
+        let mix = if self.playing { self.stage.mix() } else { Mix::default() };
+        self.speaker.play(&mix);
         if now - self.checked < WATCH_EVERY {
             return false;
         }

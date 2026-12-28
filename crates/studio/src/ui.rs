@@ -144,6 +144,10 @@ impl Ui {
                     (self.shot.at, self.shot.distance) = (None, None);
                 }
                 ui.checkbox(&mut self.shot.sharp, "전체 선명하게");
+                let mut sound = !session.speaker.muted();
+                if ui.checkbox(&mut sound, "소리").changed() {
+                    session.speaker.set_muted(!sound);
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let hint =
                         "방향키: 이동   스페이스: 말 걸기   휠: 확대   오른쪽 끌기: 둘러보기";

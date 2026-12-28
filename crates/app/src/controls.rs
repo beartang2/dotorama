@@ -23,6 +23,8 @@ pub struct Controls {
     fingers: u32,
     /// 성능 표시를 켰는지. F3 또는 세 손가락 터치로 바꿉니다.
     pub stats: bool,
+    /// M으로 소리를 끄고 켭니다.
+    pub muted: bool,
 }
 
 struct Stick {
@@ -42,6 +44,7 @@ impl Controls {
                         let action = matches!(key, KeyCode::Space | KeyCode::Enter | KeyCode::KeyE);
                         self.action |= action && !event.repeat;
                         self.stats ^= key == KeyCode::F3 && !event.repeat;
+                        self.muted ^= key == KeyCode::KeyM && !event.repeat;
                         self.held.insert(key);
                     }
                     ElementState::Released => {

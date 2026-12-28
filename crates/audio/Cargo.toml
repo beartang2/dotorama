@@ -1,0 +1,19 @@
+[package]
+name = "dotorama-audio"
+description = "음악, 반복음, 효과음 재생"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+log.workspace = true
+# realtime-dbus 기능은 Linux에서 libdbus를 요구하므로 끕니다.
+kira = { version = "0.12.6", default-features = false, features = ["cpal", "ogg", "vorbis", "wav", "pcm"] }
+
+[dev-dependencies]
+tempfile.workspace = true

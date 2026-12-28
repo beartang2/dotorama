@@ -5,6 +5,7 @@
 mod clock;
 mod extract;
 mod meter;
+mod mix;
 mod overlay;
 mod project;
 mod stage;
@@ -19,6 +20,7 @@ pub use stage::{Game, Stage};
 pub use view::{Target, View};
 
 pub use dotorama_assets as assets;
+pub use dotorama_audio as audio;
 pub use dotorama_render as render;
 pub use dotorama_scene as scene;
 pub use dotorama_sim as sim;

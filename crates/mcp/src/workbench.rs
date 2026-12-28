@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
 use dotorama_engine::assets::{Image, Sheet, Tiles};
+use dotorama_engine::audio::Clip;
 use dotorama_engine::render::{Gpu, wgpu};
 use dotorama_engine::scene::{AnimDef, Color, Edit, Scene, SheetDef, diff};
 use dotorama_engine::sim::{ActorState, Input, STEP};
@@ -192,7 +193,7 @@ impl Workbench {
             });
         }
         let mut tilesets = serde_json::Map::new();
-        for path in self.json_files("tiles")? {
+        for path in self.files("tiles", &["json"])? {
             let entry = match Tiles::load(&self.project.path(&path)?) {
                 Ok(tiles) => json!(tiles.def.tiles.keys().collect::<Vec<_>>()),
                 Err(error) => json!({"error": format!("{error:#}")}),
@@ -200,7 +201,7 @@ impl Workbench {
             tilesets.insert(path, entry);
         }
         let mut sprites = serde_json::Map::new();
-        for path in self.json_files("sprites")? {
+        for path in self.files("sprites", &["json"])? {
             let entry = match Sheet::load(&self.project.path(&path)?) {
                 Ok(sheet) => json!({
                     "units": sheet.size_units(),
@@ -210,17 +211,27 @@ impl Workbench {
             };
             sprites.insert(path, entry);
         }
-        Ok(json!({"scenes": scenes, "tilesets": tilesets, "sprites": sprites}))
+        let mut sounds = serde_json::Map::new();
+        for path in self.files("sounds", &["ogg", "wav"])? {
+            let entry = match Clip::open(&self.project.path(&path)?) {
+                Ok(clip) => {
+                    json!({"seconds": (clip.length().as_secs_f64() * 100.0).round() / 100.0})
+                }
+                Err(error) => json!({"error": format!("{error:#}")}),
+            };
+            sounds.insert(path, entry);
+        }
+        Ok(json!({"scenes": scenes, "tilesets": tilesets, "sprites": sprites, "sounds": sounds}))
     }
 
-    fn json_files(&self, folder: &str) -> Result<Vec<String>> {
+    fn files(&self, folder: &str, kinds: &[&str]) -> Result<Vec<String>> {
         let dir = self.project.root().join(folder);
         if !dir.is_dir() {
             return Ok(Vec::new());
         }
         let mut names: Vec<_> = std::fs::read_dir(dir)?
             .filter_map(|e| e.ok()?.file_name().into_string().ok())
-            .filter(|n| n.ends_with(".json"))
+            .filter(|n| n.rsplit_once('.').is_some_and(|(_, kind)| kinds.contains(&kind)))
             .map(|n| format!("{folder}/{n}"))
             .collect();
         names.sort();
