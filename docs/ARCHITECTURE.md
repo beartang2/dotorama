@@ -77,13 +77,14 @@ flowchart LR
   W -->|60Hz 고정 스텝| W
   W -->|보간해서 추출| F[FrameInput]
   N --> G[GPU 텍스처]
+  W --> X[Mix] --> A[스피커]
   F --> R[렌더러]
   G --> R
   R --> S[창 화면]
   R --> C[스크린샷 PNG]
 ```
 
-`FrameInput`은 카메라, 조명, 스프라이트 목록만 담은 평범한 데이터입니다. 시뮬레이션과 렌더러가 만나는 지점은 이것 하나뿐입니다.
+`FrameInput`은 카메라, 조명, 스프라이트 목록만, `Mix`는 지금 들려야 하는 소리 목록만 담은 평범한 데이터입니다. 시뮬레이션이 그래픽, 소리와 만나는 지점은 이 둘뿐입니다.
 
 ## 렌더링 순서
 
@@ -95,7 +96,8 @@ flowchart TB
   M[본 렌더링<br/>HDR, MSAA 4배] --> D[피사계 심도<br/>틸트 시프트]
   D --> B[블룸<br/>단계별 축소와 확대]
   B --> T[톤 매핑, 색 보정, 비네트]
-  T --> O[출력]
+  T --> L[대화창과 말풍선<br/>화면 해상도 그대로]
+  L --> O[출력]
 ```
 
 단계마다 필요한 이유는 이렇습니다.
@@ -108,7 +110,7 @@ flowchart TB
 
 ```mermaid
 sequenceDiagram
-  participant U as 다희
+  participant U as 사용자
   participant C as Claude
   participant M as dotorama-mcp
   participant F as 씬 파일
@@ -137,6 +139,7 @@ MCP 서버와 Studio는 서로 직접 통신하지 않습니다. 파일만 보�
 | 바꾸고 싶은 것 | 고칠 곳 | 다른 곳에 미치는 영향 |
 |---|---|---|
 | 간접광을 HRC로 교체 | `render/src/shaders/indirect.wgsl` | 없음 |
+| 대화창 모양 | `ui/src/widgets.rs` | 없음 |
 | 새 엔티티 기능 | `scene`에 필드 → `sim`에 규칙 | 렌더러는 그대로 |
 | wgpu 버전 올리기 | `render`와 창을 만드는 `app`, `studio` | `scene`, `sim`, `assets`는 그대로 |
 | 새 플랫폼 | `app` | 나머지 그대로 |
