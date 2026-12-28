@@ -38,7 +38,12 @@ fn main() -> Result<()> {
                 [out, options @ ..] => (Some(*out), Some(shot_options(scene, options)?)),
                 [] => (None, None),
             };
-            let request = PlayRequest { scene: scene.into(), inputs: script_steps(script)?, shot };
+            let request = PlayRequest {
+                scene: scene.into(),
+                inputs: script_steps(script)?,
+                memory: Default::default(),
+                shot,
+            };
             let result = Workbench::open(root)?.play(&request)?;
             println!("{}", serde_json::to_string_pretty(&result.report)?);
             if let (Some(out), Some(image)) = (out, result.image) {

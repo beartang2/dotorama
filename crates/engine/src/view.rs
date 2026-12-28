@@ -2,7 +2,7 @@ use dotorama_assets::Image;
 use dotorama_render::{Gpu, Renderer, SheetUpload, WorldUpload, wgpu};
 
 use crate::extract::Shot;
-use crate::overlay::OverlayBuilder;
+use crate::overlay::{Hud, OverlayBuilder, Spot};
 use crate::stage::Stage;
 use crate::terrain_mesh;
 
@@ -64,20 +64,24 @@ impl View {
         self.renderer.set_sheets(&sheets);
     }
 
-    /// `lines`가 있으면 왼쪽 위에 성능 표시로 띄웁니다.
+    /// 마지막으로 그린 화면에서, 실제 픽셀 위치 `at`에 있는 누를 수 있는 것
+    pub fn spot(&self, at: [f32; 2]) -> Option<Spot> {
+        self.overlay.spot(at)
+    }
+
     pub fn render(
         &mut self,
         stage: &Stage,
         alpha: f32,
         shot: &Shot,
-        lines: &[String],
+        hud: &Hud<'_>,
         target: &Target<'_>,
     ) {
         self.sync(stage);
         let [w, h] = target.screen;
         let frame = stage.frame(alpha, w as f32 / h.max(1) as f32, shot);
         let camera = (!shot.no_ui).then_some(&frame.camera);
-        let overlay = self.overlay.build(stage, camera, lines, target.screen);
+        let overlay = self.overlay.build(stage, camera, hud, target.screen);
         self.renderer.render(&frame, &overlay, target.view, target.internal);
     }
 
@@ -86,7 +90,7 @@ impl View {
         self.sync(stage);
         let frame = stage.frame(1.0, size[0] as f32 / size[1].max(1) as f32, shot);
         let camera = (!shot.no_ui).then_some(&frame.camera);
-        let overlay = self.overlay.build(stage, camera, &[], size);
+        let overlay = self.overlay.build(stage, camera, &Hud::default(), size);
         let pixels = self.renderer.capture(&frame, &overlay, size);
         Image { width: size[0], height: size[1], pixels }
     }

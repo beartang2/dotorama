@@ -3,9 +3,10 @@
 mod camera;
 mod dialogue;
 mod ground;
+mod memory;
 mod movement;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use dotorama_scene::{Mover, Scene};
 use glam::{Vec2, Vec3};
@@ -13,7 +14,9 @@ use serde::Serialize;
 
 pub use camera::CameraRig;
 pub use dialogue::Dialogue;
+pub use dotorama_scene::Heading as Facing;
 pub use ground::Ground;
+pub use memory::Memory;
 
 /// 한 스텝의 길이(초)
 pub const STEP: f32 = 1.0 / 60.0;
@@ -26,6 +29,8 @@ pub struct Input {
     pub run: bool,
     /// 행동 버튼을 이번 스텝에 눌렀는지. 가까이에 말을 걸 상대가 있으면 대화가 됩니다.
     pub action: bool,
+    /// 대답을 고르는 중이면 이 번호를 바로 고릅니다. 손가락으로 대답을 직접 눌렀을 때 씁니다.
+    pub pick: Option<usize>,
 }
 
 /// 한 스텝 동안 일어난 일. 소리와 게임 규칙이 이것을 보고 반응합니다.
@@ -41,7 +46,13 @@ pub enum Event {
     Letter {
         speaker: usize,
     },
+    /// 다른 대답으로 옮겨 감
+    Cursor,
     TalkEnd,
+    /// 플레이어가 문으로 들어감. `entity`는 씬 순서
+    Door {
+        entity: usize,
+    },
 }
 
 /// 씬에서 온 엔티티의 번호표. `Scene::entities`의 순서와 같습니다.
@@ -70,14 +81,6 @@ impl Position {
 pub struct Collider {
     pub radius: f32,
     pub fixed: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Facing {
-    Down,
-    Up,
-    Left,
-    Right,
 }
 
 /// 움직이는 엔티티의 상태
@@ -112,8 +115,11 @@ pub struct World {
     order: Vec<hecs::Entity>,
     tick: u64,
     dialogue: Option<Dialogue>,
-    /// 한 번이라도 말을 건 엔티티
-    met: BTreeSet<String>,
+    /// 이 씬의 이름. 기억할 때 다른 씬의 같은 id와 헷갈리지 않게 합니다.
+    pub place: String,
+    pub memory: Memory,
+    /// 지난 스텝에 문으로 들어가는 중이었는지
+    entering: bool,
     events: Vec<Event>,
 }
 
@@ -138,7 +144,7 @@ pub struct ActorState {
     pub id: String,
     pub pos: [f32; 3],
     pub walking: bool,
-    pub facing: &'static str,
+    pub facing: Facing,
 }
 
 impl World {
@@ -187,7 +193,10 @@ impl World {
             order,
             tick: 0,
             dialogue: None,
-            met: BTreeSet::new(),
+            place: String::new(),
+            memory: Memory::default(),
+            // 문 안에서 시작하면 한 번 멈추거나 돌아서야 다시 들어갑니다.
+            entering: true,
             events: Vec::new(),
         };
         world.camera = CameraRig::at(world.camera_goal(scene));
@@ -224,6 +233,9 @@ impl World {
             }
         }
         next.tick = self.tick;
+        next.place.clone_from(&self.place);
+        next.memory.clone_from(&self.memory);
+        next.entering = self.entering;
         next.keep_dialogue(self, old_scene, new_scene);
         next.camera = CameraRig::at(next.camera_goal(new_scene));
         next
@@ -254,16 +266,61 @@ impl World {
             position.prev = position.now;
         }
         self.events.clear();
-        let talking = self.converse(scene, input.action);
+        let talking = self.converse(scene, input);
         let input = if talking { Input::default() } else { input };
         let speaker = self.dialogue.as_ref().and_then(|d| self.order.get(d.speaker).copied());
         movement::steer(&mut self.ecs, input, speaker, &mut self.events);
         movement::walk(&mut self.ecs, &self.ground);
         movement::separate(&mut self.ecs, &self.ground, &self.order);
         movement::settle(&mut self.ecs, &self.ground);
+        self.enter_doors(scene);
         self.tick += 1;
         let goal = self.camera_goal(scene);
         self.camera.follow(goal);
+    }
+
+    /// 플레이어를 그 자리에 세우고 카메라도 바로 옮깁니다.
+    pub fn place_player(&mut self, scene: &Scene, at: Vec2, facing: Facing) {
+        let Some(player) = self.player(scene).and_then(|i| self.order.get(i).copied()) else {
+            return;
+        };
+        let height = self.ground.surface(at);
+        if let Ok((position, motion)) =
+            self.ecs.query_one_mut::<(&mut Position, &mut Motion)>(player)
+        {
+            *position = Position::at(Vec3::new(at.x, height, at.y));
+            motion.facing = facing;
+        }
+        self.camera = CameraRig::at(self.camera_goal(scene));
+    }
+
+    /// 플레이어의 땅 위 위치와 바라보는 방향
+    pub fn player_stance(&self, scene: &Scene) -> Option<(Vec2, Facing)> {
+        let player = *self.order.get(self.player(scene)?)?;
+        let at = self.ecs.get::<&Position>(player).ok()?.now;
+        let facing = self.ecs.get::<&Motion>(player).ok()?.facing;
+        Some((Vec2::new(at.x, at.z), facing))
+    }
+
+    /// 문 안에서 들어가는 방향으로 걷기 시작한 순간을 알립니다.
+    fn enter_doors(&mut self, scene: &Scene) {
+        let door = self.door_ahead(scene);
+        if let Some(entity) = door.filter(|_| !self.entering) {
+            self.events.push(Event::Door { entity });
+        }
+        self.entering = door.is_some();
+    }
+
+    fn door_ahead(&self, scene: &Scene) -> Option<usize> {
+        let index = self.player(scene)?;
+        let walking = self.ecs.get::<&Motion>(*self.order.get(index)?).ok()?.walking;
+        let (at, facing) = self.player_stance(scene).filter(|_| walking)?;
+        scene.entities.iter().position(|e| {
+            e.door.as_ref().is_some_and(|door| {
+                let gap = (at - Vec2::from_array(e.pos)).abs() * 2.0;
+                facing == door.enter && gap.cmple(Vec2::from_array(door.size)).all()
+            })
+        })
     }
 
     fn camera_goal(&self, scene: &Scene) -> Vec3 {
@@ -303,12 +360,7 @@ impl World {
                     id: id.clone(),
                     pos: position.now.to_array().map(|v| (v * 1000.0).round() / 1000.0),
                     walking: motion.walking,
-                    facing: match motion.facing {
-                        Facing::Down => "down",
-                        Facing::Up => "up",
-                        Facing::Left => "left",
-                        Facing::Right => "right",
-                    },
+                    facing: motion.facing,
                 })
             })
             .collect()

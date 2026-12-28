@@ -349,6 +349,107 @@ def make_tiles():
     })
 
 
+# ---------------------------------------------------------------- 실내 타일
+
+RUG = ramp("#4a2438", "#7a3344", "#a54a4c", "#d9a25f")
+NIGHT = "#5c7bd0"
+
+
+def floor_top(shift):
+    c = Canvas(16, 16, WOOD[2])
+    for row, y in enumerate((0, 4, 8, 12)):
+        c.rect(0, y, 15, y, WOOD[1])
+        c.rect(0, y + 1, 15, y + 1, WOOD[3])
+        seam = (row * 7 + shift * 5 + 3) % 16
+        c.rect(seam, y, seam, y + 3, WOOD[1])
+        c.set((seam + 1) % 16, y + 2, WOOD[1]), c.set((seam + 9) % 16, y + 3, WOOD[1])
+    return c
+
+
+def rug_top():
+    c = Canvas(16, 16, RUG[2])
+    for y in range(16):
+        for x in range(16):
+            d = (abs(x % 8 - 3.5) + abs(y % 8 - 3.5))
+            c.set(x, y, RUG[3] if d < 1.5 else RUG[1] if 3 <= d < 4.5 else RUG[2])
+    return c
+
+
+def mat_top():
+    c = Canvas(16, 16, DIRT[3])
+    for y in range(1, 15):
+        for x in range(16):
+            c.set(x, y, DIRT[4] if (x + y) % 3 == 0 else DIRT[3])
+    c.rect(0, 0, 15, 0, DIRT[1]), c.rect(0, 15, 15, 15, DIRT[1])
+    c.rect(0, 2, 15, 2, RUG[1]), c.rect(0, 13, 15, 13, RUG[1])
+    return c
+
+
+def inside_wall(kind):
+    """(윗줄, 아랫줄). 위는 회벽, 아래는 나무판입니다."""
+    up, low = Canvas(16, 16), Canvas(16, 16)
+    plaster(up), plaster(low)
+    beam_h(up, 0, 4)
+    up.rect(0, 4, 15, 4, PLASTER[0]), up.rect(0, 5, 15, 5, PLASTER[1])
+    low.rect(0, 3, 15, 15, WOOD[1])
+    for x in range(0, 16, 5):
+        low.rect(x, 6, x, 13, WOOD[0]), low.rect(x + 1, 6, x + 1, 13, WOOD[2])
+    low.rect(0, 3, 15, 3, WOOD[4]), low.rect(0, 4, 15, 4, WOOD[3]), low.rect(0, 5, 15, 5, WOOD[0])
+    low.rect(0, 14, 15, 14, WOOD[2]), low.rect(0, 15, 15, 15, WOOD[0])
+    if kind == "window":
+        up.rect(2, 5, 13, 15, WOOD[0]), low.rect(2, 0, 13, 0, WOOD[0])
+        up.rect(3, 6, 12, 14, rgb(NIGHT))
+        up.rect(7, 6, 8, 14, WOOD[1]), up.rect(3, 10, 12, 10, WOOD[1])
+        up.rect(1, 15, 14, 15, WOOD[4]), low.rect(1, 0, 14, 0, WOOD[2])
+    return up, low
+
+
+def bed(part):
+    c = Canvas(16, 16, rgb("#5a78a8"))
+    for y in range(0, 16, 5):
+        c.rect(0, y, 15, y, rgb("#496592"))
+    c.rect(0, 0, 0, 15, rgb("#496592")), c.rect(15, 0, 15, 15, rgb("#3d5480"))
+    if part == "pillow":
+        c.rect(0, 0, 15, 11, PLASTER[3]), c.rect(0, 11, 15, 12, rgb("#8fa6cc"))
+        c.rect(3, 2, 12, 8, rgb("#f7efdd")), c.rect(3, 8, 12, 8, PLASTER[1]), c.rect(12, 3, 12, 8, PLASTER[2])
+    return c
+
+
+def bed_side():
+    c = Canvas(16, 16, WOOD[1])
+    c.rect(0, 0, 15, 3, rgb("#496592")), c.rect(0, 4, 15, 4, WOOD[3]), c.rect(0, 8, 15, 15, WOOD[0])
+    return c
+
+
+def make_house_tiles():
+    wall, window = inside_wall("wall"), inside_wall("window")
+    black = Canvas(16, 16, rgb("#05040a"))
+    tiles = [
+        floor_top(0), floor_top(1), rug_top(), mat_top(),
+        *wall, black, *window, bed("pillow"), bed("blanket"), bed_side(),
+    ]
+    sheet = Image.new("RGBA", (16 * 8, 16 * math.ceil(len(tiles) / 8)), (0, 0, 0, 255))
+    for i, tile in enumerate(tiles):
+        sheet.paste(tile.img, (i % 8 * 16, i // 8 * 16))
+    sheet.save(OUT / "tiles/house.png")
+    wood = "sounds/step_wood.ogg"
+    write_json("tiles/house.json", {
+        "image": "house.png",
+        "tile_size": 16,
+        "glow": [NIGHT],
+        "tiles": {
+            "floor": {"top": [0, 1], "side": [5], "step": wood},
+            "rug": {"top": [2], "side": [5], "step": "sounds/step_grass.ogg"},
+            "mat": {"top": [3], "side": [5], "step": "sounds/step_grass.ogg"},
+            "wall": {"top": [6], "side": [5], "side_top": [4]},
+            "window": {"top": [6], "side": [8], "side_top": [7]},
+            "dark": {"top": [6], "side": [6]},
+            "pillow": {"top": [9], "side": [11]},
+            "blanket": {"top": [10], "side": [11]},
+        },
+    })
+
+
 # ---------------------------------------------------------------- 캐릭터
 
 HEAD_DOWN = """
@@ -505,6 +606,7 @@ def make_people():
     person_sheet("hero", outfit(("#5b3a4a", "#83566a", "#432a3a"), ("#2f7a80", "#235a68", "#56a39c"), "#e8d9b0"))
     person_sheet("girl", outfit(("#b5553e", "#d97c52", "#8c3d38"), ("#c9b28a", "#a58a68", "#e2d2ac"), "#7fa36b"))
     person_sheet("elder", outfit(("#a9a7b5", "#cfcdd8", "#83819a"), ("#6a5a8c", "#4e4270", "#8b7cae"), "#d8c7a0"))
+    person_sheet("keeper", outfit(("#d9d4c8", "#f3efe4", "#aca595"), ("#4f6b4a", "#3a5140", "#6f8c5e"), "#d98a4a", pants="#4b3d3a"))
     person_sheet("farmer", outfit(("#6b4a35", "#8c6646", "#4f352b"), ("#8f6f4a", "#6b5038", "#b08f62"), "#b85a4a"), straw_hat)
 
 
@@ -796,6 +898,84 @@ def stall():
     return c
 
 
+def candle(c, x, bottom):
+    """가늘어서 외곽선을 두르면 새카매지므로 맨 나중에 그립니다."""
+    c.rect(x - 1, bottom, x + 2, bottom, rgb("#a8803a"))
+    c.rect(x, bottom - 3, x + 1, bottom - 1, rgb("#f0e6cc"))
+    c.rect(x, bottom - 6, x + 1, bottom - 4, rgb(FLAME[1])), c.set(x, bottom - 5, rgb(FLAME[0]))
+
+
+def fireplace(i):
+    c = Canvas(38, 34)
+    c.rect(2, 8, 35, 33, STONE[1])
+    for row, y in enumerate(range(9, 33, 4)):
+        for x in range(2 - (row % 2) * 3, 36, 7):
+            c.rect(max(x, 2), y, min(x + 5, 35), min(y + 2, 33), STONE[2 if (x + row) % 3 else 1])
+            c.rect(max(x, 2), y, min(x + 5, 35), y, STONE[3])
+    c.rect(0, 5, 37, 8, WOOD[2]), c.rect(0, 5, 37, 5, WOOD[4]), c.rect(0, 8, 37, 8, WOOD[0])
+    c.rect(9, 14, 28, 33, rgb("#1d1420")), c.rect(10, 13, 27, 13, rgb("#1d1420"))
+    c.rect(8, 12, 29, 12, STONE[4])
+    # 선반 위의 접시와 촛대
+    c.rect(5, 1, 9, 4, rgb("#c9b28a")), c.rect(6, 2, 8, 3, rgb("#e8dcc2"))
+    c.rect(12, 30, 25, 31, WOOD[1]), c.rect(14, 28, 23, 29, WOOD[2])
+    c.img.alpha_composite(campfire(i).img.crop((3, 2, 17, 17)), (12, 14))
+    c.outline(rgb("#2a2436"))
+    candle(c, 29, 4)
+    return c
+
+
+def bookshelf():
+    c = Canvas(28, 32)
+    c.rect(0, 0, 27, 31, WOOD[1]), c.rect(0, 0, 27, 1, WOOD[3])
+    rng = random.Random(8)
+    spines = ["#a54a4c", "#5a78a8", "#6f8c5e", "#c9a25c", "#6a5a8c", "#8f6f4a"]
+    for y in (2, 11, 20):
+        c.rect(2, y, 25, y + 7, WOOD[0])
+        x = 3
+        while x < 24:
+            w, h = rng.choice((2, 2, 3)), rng.randrange(5, 8)
+            if rng.random() > 0.12 and x + w <= 25:
+                tint = rgb(rng.choice(spines))
+                c.rect(x, y + 8 - h, x + w - 1, y + 7, tint)
+                c.set(x, y + 10 - h, rgb("#e8d9b0"))
+            x += w
+        c.rect(1, y + 8, 26, y + 8, WOOD[3])
+    c.outline(WOOD[0])
+    return c
+
+
+def table():
+    c = Canvas(34, 25)
+    # 다리, 상판, 식탁보
+    for x in (4, 27):
+        c.rect(x, 14, x + 2, 24, WOOD[1]), c.rect(x, 14, x, 24, WOOD[2])
+    c.rect(0, 9, 33, 13, WOOD[3]), c.rect(0, 9, 33, 9, WOOD[4]), c.rect(0, 13, 33, 14, WOOD[1])
+    c.rect(9, 9, 24, 15, RUG[2]), c.rect(9, 9, 24, 9, RUG[3]), c.rect(9, 15, 24, 15, RUG[1])
+    # 빵과 컵
+    c.rect(5, 6, 11, 8, rgb("#c98a4a")), c.rect(6, 5, 10, 6, rgb("#e0ab68"))
+    c.rect(26, 5, 29, 8, rgb("#7f9cc4")), c.rect(26, 5, 29, 5, rgb("#c4d4ea"))
+    c.outline(rgb("#2a1f33"))
+    candle(c, 19, 8)
+    return c
+
+
+def stool():
+    c = Canvas(14, 13)
+    for x in (2, 10):
+        c.rect(x, 5, x + 1, 12, WOOD[1])
+    c.rect(1, 2, 12, 5, WOOD[3]), c.rect(1, 2, 12, 2, WOOD[4]), c.rect(1, 5, 12, 5, WOOD[1])
+    c.outline(WOOD[0])
+    return c
+
+
+def plant():
+    c = Canvas(20, 28)
+    foliage(c, [(10, 8, 7), (6, 12, 5), (14, 12, 5)], LEAF, 5, LEAF[0])
+    c.rect(5, 17, 14, 19, rgb("#c2714c")), c.rect(5, 17, 14, 17, rgb("#e09a6c"))
+    c.rect(6, 20, 13, 27, rgb("#a85a40")), c.rect(6, 20, 7, 27, rgb("#c2714c")), c.rect(13, 20, 13, 27, rgb("#7a3b37"))
+    return c
+
+
 def prop(name, frames, glow=(), fps=8, anims=None):
     """투명 여백 한 줄을 두른 뒤 저장합니다. 발밑은 여백 없이 바닥에 닿습니다."""
     w, h = frames[0].w + 2, frames[0].h + 1
@@ -829,6 +1009,11 @@ def make_props():
     prop("rock", [rock(1)])
     prop("chimney", [chimney()])
     prop("stall", [stall()])
+    prop("fireplace", [fireplace(i) for i in range(4)], glow=FLAME)
+    prop("bookshelf", [bookshelf()])
+    prop("table", [table()], glow=FLAME)
+    prop("stool", [stool()])
+    prop("plant", [plant()])
 
 
 def icon(path, sprite):
@@ -861,6 +1046,7 @@ if __name__ == "__main__":
     for folder in ("tiles", "sprites"):
         (OUT / folder).mkdir(parents=True, exist_ok=True)
     make_tiles()
+    make_house_tiles()
     make_people()
     make_cat()
     make_props()

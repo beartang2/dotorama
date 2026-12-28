@@ -1,6 +1,6 @@
 //! 열려 있는 프로젝트 하나: 실행, 파일 감시, 저장
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -18,7 +18,6 @@ const LOG_LINES: usize = 60;
 pub struct Session {
     pub project: Project,
     pub scenes: Vec<String>,
-    pub scene: String,
     pub stage: Stage,
     pub playing: bool,
     pub speaker: Speaker,
@@ -26,6 +25,8 @@ pub struct Session {
     /// 지금 파일에 있는 문제. 고칠 때까지 마지막으로 멀쩡했던 씬을 보여 줍니다.
     pub problem: Option<String>,
     pub history: History<Scene>,
+    /// 다른 씬에 가 있는 동안 맡겨 둔 기록과 그때 저장돼 있던 씬. 문을 드나들어도 되돌릴 수 있습니다.
+    shelved: BTreeMap<String, (History<Scene>, Scene)>,
     /// 파일에 저장된 씬. 드래그하는 동안에는 `stage.scene`이 이것보다 앞서 있습니다.
     saved: Scene,
     clock: Clock,
@@ -43,16 +44,15 @@ impl Session {
     pub fn open(path: PathBuf) -> Result<Self> {
         let project = Project::open(path)?;
         let scenes = project.scene_names()?;
-        let scene = scenes.first().cloned().unwrap_or_default();
-        let stage = Stage::load(&project, &scene)?;
+        let stage = Stage::load(&project, &main_scene(&project, &scenes))?;
         let now = Instant::now();
         let mut session = Self {
             fingerprint: project.fingerprint(),
             project,
             scenes,
-            scene,
             saved: stage.scene.clone(),
             history: History::default(),
+            shelved: BTreeMap::new(),
             stage,
             playing: true,
             speaker: Speaker::default(),
@@ -76,19 +76,41 @@ impl Session {
         self.log.truncate(LOG_LINES);
     }
 
+    /// 지금 열려 있는 씬
+    pub fn scene(&self) -> &str {
+        self.stage.name()
+    }
+
     /// 다른 씬을 열거나 지금 씬을 처음부터 다시 시작합니다.
     pub fn start(&mut self, scene: &str) {
         match Stage::load(&self.project, scene) {
             Ok(stage) => {
-                self.saved = stage.scene.clone();
+                let left = self.scene().to_owned();
                 self.stage = stage;
-                if self.scene != scene {
-                    self.history = History::default();
-                }
-                self.scene = scene.to_owned();
-                self.problem = None;
+                self.arrive(&left);
             }
             Err(error) => self.problem = Some(format!("{error:#}")),
+        }
+    }
+
+    /// 씬이 바뀐 뒤 부릅니다. 떠난 씬의 기록을 맡기고, 온 씬의 기록을 찾아옵니다.
+    fn arrive(&mut self, left: &str) {
+        self.problem = None;
+        let here = self.scene().to_owned();
+        if left == here {
+            self.saved = self.stage.scene.clone();
+            return;
+        }
+        let (history, saved) = self
+            .shelved
+            .remove(&here)
+            .unwrap_or_else(|| (History::default(), self.stage.scene.clone()));
+        let history = std::mem::replace(&mut self.history, history);
+        let saved = std::mem::replace(&mut self.saved, saved);
+        self.shelved.insert(left.to_owned(), (history, saved));
+        // 떠나 있는 동안 파일이 바뀌었으면 그것도 되돌릴 수 있게 적어 둡니다.
+        if self.saved != self.stage.scene {
+            self.settle("파일에서 바뀜");
         }
     }
 
@@ -96,11 +118,12 @@ impl Session {
         if self.playing { self.clock.alpha() } else { 1.0 }
     }
 
-    /// 시간을 흘려보냅니다.
-    pub fn run(&mut self, input: Input) {
+    /// 시간을 흘려보냅니다. 문으로 들어가 씬이 바뀌었으면 true
+    pub fn run(&mut self, input: Input) -> bool {
         let now = Instant::now();
         let elapsed = (now - self.last).as_secs_f32();
         self.last = now;
+        let left = self.scene().to_owned();
         if self.playing {
             // 한 번에 여러 스텝을 지나도 행동 버튼은 한 번만 눌립니다.
             for step in 0..self.clock.advance(elapsed) {
@@ -110,6 +133,11 @@ impl Session {
         // 멈추면 소리도 서서히 멈춥니다.
         let mix = if self.playing { self.stage.mix() } else { Mix::default() };
         self.speaker.play(&mix);
+        let moved = left != self.scene();
+        if moved {
+            self.arrive(&left);
+        }
+        moved
     }
 
     /// 가끔 파일이 바뀌었는지 확인합니다.
@@ -128,7 +156,7 @@ impl Session {
         }
         self.fingerprint = fingerprint;
         self.scenes = self.project.scene_names().unwrap_or_default();
-        match self.stage.reload(&self.project, &self.scene) {
+        match self.stage.reload(&self.project) {
             Ok(_) => {
                 self.problem = None;
                 self.settle("파일에서 바뀜");
@@ -141,12 +169,12 @@ impl Session {
     pub fn save(&mut self, change: impl FnOnce(&mut Scene) -> Result<()>) {
         self.absorb();
         let written = (|| {
-            let mut scene = self.project.load_scene(&self.scene)?;
+            let mut scene = self.project.load_scene(self.scene())?;
             change(&mut scene)?;
-            self.project.save_scene(&self.scene, &scene)
+            self.project.save_scene(self.scene(), &scene)
         })();
         self.fingerprint = self.project.fingerprint();
-        match written.and_then(|()| self.stage.reload(&self.project, &self.scene)) {
+        match written.and_then(|()| self.stage.reload(&self.project)) {
             Ok(_) => {
                 self.problem = None;
                 self.settle("Studio에서 저장");
@@ -162,8 +190,8 @@ impl Session {
     pub fn travel(&mut self, direction: Direction) {
         self.absorb();
         let Some(step) = self.history.peek(direction).cloned() else { return };
-        let result = (self.project.save_scene(&self.scene, &step.state))
-            .and_then(|()| self.stage.reload(&self.project, &self.scene));
+        let result = (self.project.save_scene(self.scene(), &step.state))
+            .and_then(|()| self.stage.reload(&self.project));
         self.fingerprint = self.project.fingerprint();
         match result {
             Ok(_) => {
@@ -195,6 +223,12 @@ impl Session {
         self.note(format!("{how}: {label}"));
         self.history.record(label, before);
     }
+}
+
+/// 처음 열 씬: 엔티티가 가장 많은 것. 방 하나짜리 씬보다 마을이 먼저 보입니다.
+fn main_scene(project: &Project, scenes: &[String]) -> String {
+    let size = |name: &&String| project.load_scene(name).map_or(0, |s| s.entities.len());
+    scenes.iter().max_by_key(size).cloned().unwrap_or_default()
 }
 
 fn describe(changes: &[Change]) -> String {
@@ -258,6 +292,52 @@ mod tests {
         session.travel(Direction::Redo);
         assert_eq!(hero(&session), [10.0, 17.0]);
         assert_eq!(session.stage.scene.entities[0].pos, [10.0, 17.0]);
+    }
+
+    #[test]
+    fn each_scene_keeps_its_own_history() {
+        let (_dir, mut session) = session();
+        assert_eq!(session.scene(), "village", "큰 씬을 먼저 엽니다");
+        let start = session.stage.scene.entities[0].pos;
+        session.save(|scene| {
+            scene.entities[0].pos = [10.0, 17.0];
+            Ok(())
+        });
+        session.start("house");
+        assert!(session.history.peek(Direction::Undo).is_none());
+        // 집에 있는 동안 Claude가 마을을 고침
+        let mut village = session.project.load_scene("village").unwrap();
+        village.entities[0].pos = [11.0, 17.0];
+        session.project.save_scene("village", &village).unwrap();
+
+        session.start("village");
+        assert_eq!(session.stage.scene.entities[0].pos, [11.0, 17.0]);
+        session.travel(Direction::Undo);
+        assert_eq!(session.stage.scene.entities[0].pos, [10.0, 17.0]);
+        session.travel(Direction::Undo);
+        assert_eq!(session.stage.scene.entities[0].pos, start);
+    }
+
+    #[test]
+    fn walking_through_a_door_switches_the_open_scene() {
+        let (_dir, mut session) = session();
+        let door = session.stage.scene.entity("house_a_door").unwrap().pos;
+        session.stage.world.place_player(
+            &session.stage.scene,
+            [door[0], door[1] + 0.6].into(),
+            dotorama_engine::sim::Facing::Up,
+        );
+        let input = Input { direction: [0.0, -1.0].into(), ..Default::default() };
+        let mut moved = false;
+        for _ in 0..200 {
+            session.last -= Duration::from_millis(50);
+            moved |= session.run(input);
+            if moved {
+                break;
+            }
+        }
+        assert!(moved);
+        assert_eq!((session.scene(), &session.saved), ("house", &session.stage.scene));
     }
 
     #[test]

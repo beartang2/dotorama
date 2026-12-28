@@ -1,5 +1,5 @@
 use dotorama_engine::render::{Gpu, wgpu};
-use dotorama_engine::{Shot, Stage, Target, View};
+use dotorama_engine::{Hud, Shot, Stage, Target, View};
 
 /// 앱 화면 가운데의 씬 그림. 텍스처에 그린 뒤 egui 이미지로 보여 줍니다.
 #[derive(Default)]
@@ -73,6 +73,6 @@ impl Viewport {
             );
         }
         let target = Target { view: &open.target, screen: size, internal: size };
-        open.view.render(stage, alpha, shot, &[], &target);
+        open.view.render(stage, alpha, shot, &Hud::default(), &target);
     }
 }

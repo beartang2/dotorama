@@ -1,0 +1,46 @@
+{
+  "image": "house.png",
+  "tile_size": 16,
+  "glow": [
+    "#5c7bd0"
+  ],
+  "tiles": {
+    "floor": {
+      "top": [0, 1],
+      "side": [5],
+      "step": "sounds/step_wood.ogg"
+    },
+    "rug": {
+      "top": [2],
+      "side": [5],
+      "step": "sounds/step_grass.ogg"
+    },
+    "mat": {
+      "top": [3],
+      "side": [5],
+      "step": "sounds/step_grass.ogg"
+    },
+    "wall": {
+      "top": [6],
+      "side": [5],
+      "side_top": [4]
+    },
+    "window": {
+      "top": [6],
+      "side": [8],
+      "side_top": [7]
+    },
+    "dark": {
+      "top": [6],
+      "side": [6]
+    },
+    "pillow": {
+      "top": [9],
+      "side": [11]
+    },
+    "blanket": {
+      "top": [10],
+      "side": [11]
+    }
+  }
+}

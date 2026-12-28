@@ -83,6 +83,12 @@ impl Ui {
         }
     }
 
+    /// 다른 씬으로 옮겨 왔으므로 앞 씬에서 고르고 만지던 것을 내려놓습니다.
+    fn scene_changed(&mut self) {
+        (self.selected, self.draft, self.grab) = (None, None, None);
+        (self.shot.at, self.shot.distance) = (None, None);
+    }
+
     fn choose_folder(&mut self) {
         let picked = rfd::FileDialog::new()
             .set_title("에셋 폴더 고르기 (scenes 폴더가 들어 있는 곳)")
@@ -133,22 +139,21 @@ impl Ui {
     }
 
     fn top_bar(&mut self, root: &mut egui::Ui) {
-        let mut choose = false;
+        let (mut choose, mut moved) = (false, false);
         Panel::top("top").show(root, |ui| {
             let Some(session) = &mut self.session else { return };
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 choose = ui.button("폴더 열기…").clicked();
-                let mut wanted = session.scene.clone();
+                let mut wanted = session.scene().to_owned();
                 egui::ComboBox::from_id_salt("scene").selected_text(&wanted).show_ui(ui, |ui| {
                     for name in &session.scenes {
                         ui.selectable_value(&mut wanted, name.clone(), name);
                     }
                 });
-                if wanted != session.scene {
+                if wanted != session.scene() {
                     session.start(&wanted);
-                    self.selected = None;
-                    self.viewport.forget();
+                    moved = true;
                 }
                 ui.separator();
                 for (direction, name) in
@@ -166,7 +171,7 @@ impl Ui {
                     session.playing = !session.playing;
                 }
                 if ui.button("처음부터").clicked() {
-                    let scene = session.scene.clone();
+                    let scene = session.scene().to_owned();
                     session.start(&scene);
                     self.viewport.forget();
                 }
@@ -195,6 +200,10 @@ impl Ui {
             });
             ui.add_space(3.0);
         });
+        if moved {
+            self.scene_changed();
+            self.viewport.forget();
+        }
         if choose {
             self.choose_folder();
         }
@@ -205,7 +214,7 @@ impl Ui {
             let Some(session) = &self.session else { return };
             ui.add_space(3.0);
             ui.horizontal(|ui| {
-                self.toolbar.show(ui, &session.stage.assets.tiles, session.version());
+                self.toolbar.show(ui, session);
             });
             ui.add_space(3.0);
         });
@@ -346,7 +355,12 @@ impl Ui {
                         delete = ui.button("삭제").on_hover_text("Delete").clicked();
                     });
                     ui.add_space(4.0);
-                    if inspector::entity(ui, &mut entity) {
+                    let mut changed = inspector::entity(ui, &mut entity);
+                    ui.add_space(6.0);
+                    changed |= inspector::talk(ui, &mut entity);
+                    ui.add_space(6.0);
+                    changed |= inspector::door(ui, &mut entity, &session.project, &session.scenes);
+                    if changed {
                         let mut scene = session.stage.scene.clone();
                         if let Some(slot) = scene.entities.iter_mut().find(|e| e.id == entity.id) {
                             *slot = entity.clone();
@@ -405,16 +419,19 @@ impl Ui {
             let input =
                 if ui.ctx().egui_wants_keyboard_input() { Input::default() } else { keys(ui) };
             let Some(session) = &mut self.session else { return };
-            session.run(input);
+            if session.run(input) {
+                self.scene_changed();
+            }
+            let Some(session) = &mut self.session else { return };
             // 끄는 중에는 파일을 다시 읽지 않아야 만지던 값이 튀지 않습니다.
             if self.draft.is_none() {
                 session.watch();
             }
             self.move_camera(ui, &response);
-            if self.toolbar.tool == Tool::Select {
-                self.select_and_move(ui, &response);
-            } else {
-                self.paint_terrain(ui, &response);
+            match self.toolbar.tool {
+                Tool::Select => self.select_and_move(ui, &response),
+                Tool::Place => self.place(ui, &response),
+                Tool::Tile | Tool::Height => self.paint_terrain(ui, &response),
             }
         });
     }
@@ -490,18 +507,43 @@ impl Ui {
         }
         let Some(ground) = lens.ground(pointer + grab.offset) else { return };
         let mut scene = session.stage.scene.clone();
-        let grid = if ui.input(|i| i.modifiers.shift) { 2.0 } else { 10.0 };
-        let limit = [scene.terrain.width(), scene.terrain.depth()].map(|v| v as f32 - 0.1);
+        let goal = snap(ui, &scene, ground);
         let Some(entity) = scene.entities.iter_mut().find(|e| e.id == grab.id) else { return };
-        let goal = [0, 1].map(|i| {
-            let value = [ground.x, ground.z][i];
-            ((value * grid).round() / grid).clamp(0.0, limit[i])
-        });
         shift_entity(entity, [goal[0] - entity.pos[0], goal[1] - entity.pos[1]]);
         // 더하고 빼면서 생긴 0.30000001 같은 꼬리가 파일에 남지 않게 합니다.
         entity.pos = goal;
         self.draft = Some(Draft::Entity(Box::new(entity.clone())));
         session.stage.preview(scene);
+    }
+
+    /// 고른 그림을 마우스 자리에 미리 보여 주고, 누르면 놓습니다.
+    fn place(&mut self, ui: &egui::Ui, response: &egui::Response) {
+        let Some(session) = &mut self.session else { return };
+        let Some((sheet, stamp)) = self.toolbar.palette.chosen() else { return };
+        let lens = Lens { stage: &session.stage, shot: &self.shot, rect: response.rect };
+        let Some(ground) = response.hover_pos().and_then(|at| lens.ground(at)) else { return };
+        let pos = snap(ui, &session.stage.scene, ground);
+        let feet = glam::vec3(pos[0], session.stage.world.ground.surface(pos.into()), pos[1]);
+        // 옆으로 한 칸이 화면에서 얼마인지 재서 그림을 실제 크기로 보여 줍니다.
+        let side = lens.screen(feet + glam::Vec3::X);
+        if let (Some(bottom), Some(side)) = (lens.screen(feet), side) {
+            let unit = (side.x - bottom.x).abs();
+            let size = egui::vec2(stamp.units[0], stamp.units[1]) * unit;
+            let rect = egui::Rect::from_min_size(
+                egui::pos2(bottom.x - size.x * 0.5, bottom.y - size.y),
+                size,
+            );
+            let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+            let faint = egui::Color32::from_white_alpha(170);
+            ui.painter_at(response.rect).image(stamp.icon.id(), rect, uv, faint);
+        }
+        if response.clicked() {
+            let entity = stamp.entity(&session.stage.scene, sheet, pos);
+            let id = entity.id.clone();
+            let add = Edit::Add { entity: Box::new(entity) };
+            session.save(|scene| Ok(scene.apply(&[add])?));
+            self.selected = session.stage.scene.entity(&id).map(|e| e.id.clone());
+        }
     }
 
     fn paint_terrain(&mut self, ui: &egui::Ui, response: &egui::Response) {
@@ -543,8 +585,15 @@ impl Ui {
     }
 }
 
+/// 0.1칸 단위로 맞추고 지도 안으로 넣습니다. Shift를 누르면 반 칸 단위입니다.
+fn snap(ui: &egui::Ui, scene: &Scene, ground: glam::Vec3) -> [f32; 2] {
+    let grid = if ui.input(|i| i.modifiers.shift) { 2.0 } else { 10.0 };
+    let limit = [scene.terrain.width(), scene.terrain.depth()].map(|v| v as f32 - 0.1);
+    [0, 1].map(|i| (([ground.x, ground.z][i] * grid).round() / grid).clamp(0.0, limit[i]))
+}
+
 /// 순찰 경로처럼 위치와 함께 움직여야 하는 것까지 옮깁니다.
-fn shift_entity(entity: &mut Entity, by: [f32; 2]) {
+pub fn shift_entity(entity: &mut Entity, by: [f32; 2]) {
     let shift = |p: &mut [f32; 2]| {
         *p = [0, 1].map(|i| ((p[i] + by[i]) * 100.0).round() / 100.0);
     };
@@ -555,7 +604,7 @@ fn shift_entity(entity: &mut Entity, by: [f32; 2]) {
 }
 
 /// `lamp_3`을 복제하면 비어 있는 다음 번호를 씁니다.
-fn free_id(scene: &Scene, id: &str) -> String {
+pub fn free_id(scene: &Scene, id: &str) -> String {
     let numbered = id.rsplit_once('_').filter(|(_, tail)| tail.parse::<u32>().is_ok());
     let base = numbered.map_or(id, |(head, _)| head);
     (2..).map(|n| format!("{base}_{n}")).find(|id| scene.entity(id).is_none()).expect("끝없는 번호")
@@ -611,6 +660,7 @@ fn keys(ui: &egui::Ui) -> Input {
         let x = axis([Key::ArrowRight, Key::D], [Key::ArrowLeft, Key::A]);
         let z = axis([Key::ArrowDown, Key::S], [Key::ArrowUp, Key::W]);
         Input {
+            pick: None,
             direction: [x, z].into(),
             run: i.modifiers.shift,
             action: i.key_pressed(Key::Space),

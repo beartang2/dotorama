@@ -79,7 +79,13 @@ impl Stage {
                     }
                 }
                 Event::TalkStart => self.letters = 0,
-                Event::TalkEnd => {}
+                Event::Cursor => {
+                    let Some(Track { file, volume }) = &self.scene.audio.text else { continue };
+                    if let Some(clip) = self.assets.known_clip(file) {
+                        self.cues.push(clip, *volume, 0.0, 1.6);
+                    }
+                }
+                Event::TalkEnd | Event::Door { .. } => {}
             }
         }
     }

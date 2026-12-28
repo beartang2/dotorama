@@ -19,6 +19,8 @@ pub use terrain::{MAX_SIDE, Terrain, WATER_DROP};
 pub use tileset::{TileDef, TileKind, Tileset};
 pub use validate::Problem;
 
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -68,6 +70,8 @@ pub struct Entity {
     pub talk: Option<Talk>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sound: Option<Sound>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door: Option<Door>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -197,12 +201,101 @@ pub struct Talk {
     /// 두 번째 말을 걸 때부터 쓸 대화. 없으면 `lines`를 반복합니다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub again: Vec<String>,
+    /// `lines`의 마지막 대사 뒤에 플레이어가 고를 대답 (2~4개). `again`에는 나오지 않습니다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<Choice>,
+    /// 대화가 끝나면 기억할 값. 예: {"cat_found": 1}. 씬을 옮기거나 저장해도 남습니다.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub set: BTreeMap<String, i32>,
+    /// 기억에 따라 대신 쓰는 대화. 위에서부터 처음 맞는 것 하나를 씁니다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cases: Vec<Case>,
     /// 말을 걸 수 있는 거리(칸)
     #[serde(default = "default_reach", skip_serializing_if = "is_default_reach")]
     pub reach: f32,
     /// 글자가 나올 때 나는 소리의 높낮이. 1이 보통, 클수록 높은 목소리
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub voice: f32,
+}
+
+/// 플레이어가 고를 수 있는 대답 하나
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Choice {
+    /// 고르는 창에 나오는 짧은 글. 한 줄에 들어가야 합니다.
+    pub text: String,
+    /// 고르면 상대가 하는 말. 비우면 바로 끝납니다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<String>,
+    /// 고르면 기억할 값
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub set: BTreeMap<String, i32>,
+    /// true면 다음에 말을 걸 때 `again`으로 넘어가지 않고 처음부터 다시 묻습니다.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ask_again: bool,
+}
+
+/// `when`이 0이 아닌 값으로 기억되어 있으면 원래 대화 대신 쓰는 대화
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Case {
+    /// 기억 이름. 다른 대화의 `set`이나 게임 코드가 적은 것
+    pub when: String,
+    pub lines: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<Choice>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub set: BTreeMap<String, i32>,
+}
+
+/// 다른 씬으로 가는 문. 플레이어가 영역 안에서 `enter` 방향으로 걸으면 넘어갑니다.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Door {
+    /// 갈 씬 이름 (scenes 폴더의 파일 이름에서 .json을 뺀 것)
+    pub scene: String,
+    /// 그 씬에서 도착할 엔티티 id. 보통 맞은편 문입니다.
+    pub to: String,
+    /// 들어가는 방향. 이쪽으로 걸을 때만 열리므로 문 앞을 지나가기만 하면 열리지 않습니다.
+    /// 이 문으로 나올 때는 반대쪽을 보고 섭니다.
+    pub enter: Heading,
+    /// 문이 반응하는 영역 [너비, 깊이]. 엔티티 위치가 가운데입니다.
+    #[serde(default = "default_door")]
+    pub size: [f32; 2],
+    /// 지나갈 때 나는 소리 파일
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sound: Option<String>,
+}
+
+/// 화면에서 본 네 방향
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Heading {
+    Down,
+    Up,
+    Left,
+    Right,
+}
+
+impl Heading {
+    pub fn opposite(self) -> Self {
+        match self {
+            Self::Down => Self::Up,
+            Self::Up => Self::Down,
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
+
+    /// 땅 위의 방향 [x, z]
+    pub fn vector(self) -> glam::Vec2 {
+        match self {
+            Self::Down => glam::Vec2::Y,
+            Self::Up => glam::Vec2::NEG_Y,
+            Self::Left => glam::Vec2::NEG_X,
+            Self::Right => glam::Vec2::X,
+        }
+    }
 }
 
 /// 엔티티 자리에서 계속 나는 소리 (모닥불, 폭포)
@@ -413,6 +506,9 @@ fn default_speed() -> f32 {
 }
 fn default_overhang() -> f32 {
     0.35
+}
+fn default_door() -> [f32; 2] {
+    [1.0, 0.7]
 }
 fn default_reach() -> f32 {
     1.5

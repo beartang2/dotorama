@@ -1,0 +1,16 @@
+{
+  "image": "fireplace.png",
+  "frame": [40, 35],
+  "pixels_per_unit": 16,
+  "glow": [
+    "#fff4c4",
+    "#ffd97a",
+    "#ffa94d"
+  ],
+  "anims": {
+    "idle": {
+      "frames": [0, 1, 2, 3],
+      "fps": 8
+    }
+  }
+}

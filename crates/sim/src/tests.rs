@@ -203,7 +203,7 @@ fn both_stand_still_and_face_each_other_while_talking() {
     let after = (pos(&world, "hero"), pos(&world, "girl"));
     assert!(before.0.distance(after.0) < 0.01 && before.1.distance(after.1) < 0.01);
     let facing: Vec<_> = world.actors().iter().map(|a| a.facing).collect();
-    assert_eq!(facing, ["left", "right"], "소녀는 왼쪽, 주인공은 오른쪽을 봄");
+    assert_eq!(facing, [Facing::Left, Facing::Right], "소녀는 왼쪽, 주인공은 오른쪽을 봄");
 }
 
 #[test]
@@ -238,4 +238,135 @@ fn editing_another_entity_does_not_close_the_dialogue() {
     assert_eq!(kept.dialogue().unwrap().text(), "안녕!");
     new.entities[1].talk.as_mut().unwrap().lines = vec!["바뀐 대사".into()];
     assert_eq!(world.reload(&old, &new, |t| t == "water").dialogue(), None);
+}
+
+/// 고르고, 기억하고, 기억에 따라 다른 말을 하는 소녀
+fn choice_scene() -> Scene {
+    let girl = r#"{"id": "girl", "pos": [2.3, 1.5],
+        "talk": {"lines": ["도와줄래?"], "again": ["부탁해."],
+          "choices": [
+            {"text": "응", "lines": ["고마워!"], "set": {"helping": 1}},
+            {"text": "나중에", "ask_again": true}
+          ],
+          "cases": [{"when": "cat_found", "lines": ["찾았구나!"], "set": {"cat_found": 0, "friend": 1}}]}}"#;
+    scene(&format!("{HERO}, {girl}"))
+}
+
+/// 말을 걸어 대답을 고를 수 있을 때까지 넘깁니다.
+fn ask(world: &mut World, scene: &Scene) {
+    press(world, scene);
+    press(world, scene);
+    assert!(world.dialogue().unwrap().choosing().is_some());
+}
+
+#[test]
+fn choosing_an_answer_is_remembered() {
+    let scene = choice_scene();
+    let mut world = world(&scene);
+    ask(&mut world, &scene);
+    press(&mut world, &scene);
+    assert_eq!(world.dialogue().unwrap().text(), "고마워!");
+    assert!(!world.memory.has("helping"), "대화가 끝나야 기억함");
+    press(&mut world, &scene);
+    press(&mut world, &scene);
+    assert_eq!((world.dialogue(), world.memory.get("helping")), (None, 1));
+
+    press(&mut world, &scene);
+    assert_eq!(world.dialogue().unwrap().text(), "부탁해.");
+}
+
+#[test]
+fn one_tilt_moves_one_answer_and_later_asks_again() {
+    let scene = choice_scene();
+    let mut world = world(&scene);
+    let cursor = |w: &World| w.dialogue().unwrap().choosing().unwrap().1;
+    // 아래를 누른 채 말을 걸어도 대답이 바로 옮겨 가지 않습니다.
+    let down = Input { direction: Vec2::Y, ..Default::default() };
+    world.step(&scene, Input { action: true, ..down });
+    world.step(&scene, Input { action: true, ..down });
+    run(&mut world, &scene, Vec2::Y, 0.2);
+    assert_eq!(cursor(&world), 0);
+    run(&mut world, &scene, Vec2::ZERO, 0.1);
+    run(&mut world, &scene, Vec2::Y, 0.5);
+    assert_eq!(cursor(&world), 1, "누르고 있어도 한 칸");
+    press(&mut world, &scene);
+    assert_eq!(world.dialogue(), None);
+    ask(&mut world, &scene);
+    assert_eq!(world.dialogue().unwrap().text(), "도와줄래?");
+}
+
+#[test]
+fn memory_picks_the_matching_case_and_zero_forgets() {
+    let scene = choice_scene();
+    let mut world = world(&scene);
+    world.memory.set("cat_found", 1);
+    for _ in 0..3 {
+        press(&mut world, &scene);
+    }
+    assert_eq!(world.dialogue(), None);
+    assert_eq!((world.memory.get("cat_found"), world.memory.get("friend")), (0, 1));
+    press(&mut world, &scene);
+    assert_eq!(world.dialogue().unwrap().text(), "도와줄래?", "아직 이 대화는 한 적이 없음");
+}
+
+#[test]
+fn answers_can_be_picked_directly() {
+    let scene = choice_scene();
+    let mut world = world(&scene);
+    press(&mut world, &scene);
+    let pick = |i| Input { pick: Some(i), ..Default::default() };
+    world.step(&scene, pick(1));
+    assert!(world.dialogue().is_some(), "아직 고를 때가 아니면 무시");
+    press(&mut world, &scene);
+    world.step(&scene, pick(9));
+    assert!(world.dialogue().is_some(), "없는 번호는 무시");
+    world.step(&scene, pick(1));
+    assert_eq!(world.dialogue(), None);
+}
+
+fn doors(world: &mut World, scene: &Scene, direction: Vec2, seconds: f32) -> usize {
+    let mut count = 0;
+    for _ in 0..(seconds / STEP) as usize {
+        world.step(scene, Input { direction, ..Default::default() });
+        count += world.events().iter().filter(|e| matches!(e, Event::Door { .. })).count();
+    }
+    count
+}
+
+#[test]
+fn door_opens_only_when_walking_into_it() {
+    let door = r#"{"id": "door", "pos": [3.5, 0.4],
+        "door": {"scene": "house", "to": "exit", "enter": "up"}}"#;
+    let scene = scene(&format!("{}, {door}", HERO.replace("[1.5, 1.5]", "[2.0, 0.4]")));
+    let mut world = world(&scene);
+    assert_eq!(doors(&mut world, &scene, Vec2::X, 1.0), 0, "앞을 지나가기만 하면 안 열림");
+    world.place_player(&scene, Vec2::new(3.5, 1.5), Facing::Up);
+    assert_eq!(doors(&mut world, &scene, Vec2::NEG_Y, 1.0), 1, "벽에 붙어 계속 걸어도 한 번만");
+}
+
+#[test]
+fn arriving_in_a_doorway_does_not_bounce_back() {
+    let door = r#"{"id": "door", "pos": [1.5, 0.4],
+        "door": {"scene": "house", "to": "exit", "enter": "up"}}"#;
+    let scene = scene(&format!("{HERO}, {door}"));
+    let mut world = world(&scene);
+    world.place_player(&scene, Vec2::new(1.5, 0.4), Facing::Up);
+    assert_eq!(
+        doors(&mut world, &scene, Vec2::NEG_Y, 0.5),
+        0,
+        "누르고 있던 방향키로 되돌아가지 않음"
+    );
+    assert_eq!(doors(&mut world, &scene, Vec2::ZERO, 0.2), 0);
+    assert_eq!(doors(&mut world, &scene, Vec2::NEG_Y, 0.3), 1);
+}
+
+#[test]
+fn memory_survives_json() {
+    let mut memory = Memory::default();
+    memory.set("coins", 7);
+    memory.set("gone", 1);
+    memory.set("gone", 0);
+    let text = serde_json::to_string(&memory).unwrap();
+    assert_eq!(text, r#"{"coins":7}"#);
+    assert_eq!(serde_json::from_str::<Memory>(&text).unwrap(), memory);
 }

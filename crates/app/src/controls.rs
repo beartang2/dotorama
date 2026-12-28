@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use dotorama_engine::sim::Input;
-use winit::event::{ElementState, TouchPhase, WindowEvent};
+use winit::event::{ElementState, MouseButton, TouchPhase, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 
 use crate::gamepad::Pad;
@@ -30,6 +30,20 @@ pub struct Controls {
     pub stats: bool,
     /// M으로 소리를 끄고 켭니다.
     pub muted: bool,
+    /// Esc, P, 게임패드 메뉴 단추를 눌렀는지. 읽은 쪽이 비웁니다.
+    pub menu: bool,
+    /// 화면을 한 번이라도 만졌는지. 그러면 메뉴 단추를 보여 줍니다.
+    pub touched: bool,
+    /// 짧게 누른 자리 (실제 픽셀). 무엇을 눌렀는지는 화면을 아는 쪽이 정합니다.
+    taps: Vec<Tap>,
+    mouse: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tap {
+    pub at: [f32; 2],
+    /// 마우스는 빈 곳을 눌러도 행동 버튼이 되지 않습니다.
+    pub finger: bool,
 }
 
 struct Stick {
@@ -50,6 +64,8 @@ impl Controls {
                         self.action |= action && !event.repeat;
                         self.stats ^= key == KeyCode::F3 && !event.repeat;
                         self.muted ^= key == KeyCode::KeyM && !event.repeat;
+                        self.menu |=
+                            matches!(key, KeyCode::Escape | KeyCode::KeyP) && !event.repeat;
                         self.held.insert(key);
                     }
                     ElementState::Released => {
@@ -66,9 +82,17 @@ impl Controls {
                 self.fingers = 0;
             }
             WindowEvent::Touch(touch) => {
-                let at = [touch.location.x as f32 / scale, touch.location.y as f32 / scale];
-                self.touch(touch.phase, touch.id, at);
+                let at = [touch.location.x as f32, touch.location.y as f32];
+                self.touch(touch.phase, touch.id, at, scale);
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.mouse = [position.x as f32, position.y as f32];
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } => self.taps.push(Tap { at: self.mouse, finger: false }),
             _ => {}
         }
     }
@@ -76,10 +100,14 @@ impl Controls {
     pub fn gamepad(&mut self, pad: Pad) {
         let pad = if self.away { Pad::default() } else { pad };
         self.action |= pad.action;
+        self.menu |= pad.menu;
         self.pad = pad;
     }
 
-    fn touch(&mut self, phase: TouchPhase, finger: u64, at: [f32; 2]) {
+    /// `pixel`은 실제 픽셀 위치, `scale`은 포인트당 픽셀 수
+    fn touch(&mut self, phase: TouchPhase, finger: u64, pixel: [f32; 2], scale: f32) {
+        self.touched = true;
+        let at = pixel.map(|v| v / scale);
         match phase {
             TouchPhase::Started => {
                 self.fingers += 1;
@@ -96,7 +124,7 @@ impl Controls {
                 self.stick = Some(Stick { finger, origin: at, offset: [0.0; 2], since });
             }
             // 걷는 중에 다른 손가락으로 누르면 행동입니다.
-            TouchPhase::Started => self.action = true,
+            TouchPhase::Started => self.taps.push(Tap { at: pixel, finger: true }),
             TouchPhase::Moved => {
                 if let Some(stick) = self.stick.as_mut().filter(|s| s.finger == finger) {
                     stick.offset = [0, 1].map(|i| (at[i] - stick.origin[i]) / STICK);
@@ -105,11 +133,21 @@ impl Controls {
             TouchPhase::Ended | TouchPhase::Cancelled => {
                 if let Some(stick) = self.stick.take_if(|s| s.finger == finger) {
                     let still = stick.offset.iter().all(|v| v.abs() < 0.25);
-                    self.action |=
-                        phase == TouchPhase::Ended && still && stick.since.elapsed() < TAP;
+                    if phase == TouchPhase::Ended && still && stick.since.elapsed() < TAP {
+                        self.taps.push(Tap { at: pixel, finger: true });
+                    }
                 }
             }
         }
+    }
+
+    pub fn take_taps(&mut self) -> Vec<Tap> {
+        std::mem::take(&mut self.taps)
+    }
+
+    /// 빈 곳을 짧게 누른 것은 행동 버튼입니다.
+    pub fn press_action(&mut self) {
+        self.action = true;
     }
 
     /// 한 스텝의 입력. 행동은 한 번만 전달하고 비웁니다.
@@ -133,7 +171,12 @@ impl Controls {
             [x, z] = self.pad.direction;
         }
         run |= self.pad.run;
-        Input { direction: [x, z].into(), run, action: std::mem::take(&mut self.action) }
+        Input {
+            direction: [x, z].into(),
+            run,
+            action: std::mem::take(&mut self.action),
+            pick: None,
+        }
     }
 }
 
@@ -144,22 +187,27 @@ mod tests {
     #[test]
     fn dragging_a_finger_moves_and_running_needs_a_longer_drag() {
         let mut controls = Controls::default();
-        controls.touch(TouchPhase::Started, 1, [100.0, 100.0]);
+        controls.touch(TouchPhase::Started, 1, [100.0, 100.0], 1.0);
         assert_eq!(controls.step(), Input::default());
-        controls.touch(TouchPhase::Moved, 1, [100.0 + STICK, 100.0]);
+        controls.touch(TouchPhase::Moved, 1, [100.0 + STICK, 100.0], 1.0);
         let walk = controls.step();
         assert_eq!((walk.direction.x, walk.run), (1.0, false));
-        controls.touch(TouchPhase::Moved, 1, [100.0 + STICK * 2.0, 100.0]);
+        controls.touch(TouchPhase::Moved, 1, [100.0 + STICK * 2.0, 100.0], 1.0);
         assert!(controls.step().run);
-        controls.touch(TouchPhase::Ended, 1, [0.0, 0.0]);
+        controls.touch(TouchPhase::Ended, 1, [0.0, 0.0], 1.0);
         assert_eq!(controls.step(), Input::default());
     }
 
     #[test]
     fn gamepad_joins_the_keyboard() {
         let mut controls = Controls::default();
-        controls.gamepad(Pad { direction: [0.5, 0.0], run: true, action: true });
-        controls.gamepad(Pad { direction: [0.5, 0.0], run: true, action: false });
+        controls.gamepad(Pad {
+            direction: [0.5, 0.0],
+            run: true,
+            action: true,
+            ..Default::default()
+        });
+        controls.gamepad(Pad { direction: [0.5, 0.0], run: true, ..Default::default() });
         let input = controls.step();
         assert_eq!((input.direction.x, input.run, input.action), (0.5, true, true));
         assert!(!controls.step().action, "한 번만");
@@ -173,17 +221,29 @@ mod tests {
         let mut controls = Controls::default();
         for finger in 0..3 {
             assert!(!controls.stats);
-            controls.touch(TouchPhase::Started, finger, [0.0, 0.0]);
+            controls.touch(TouchPhase::Started, finger, [0.0, 0.0], 1.0);
         }
         assert!(controls.stats);
     }
 
     #[test]
-    fn tap_is_one_action() {
+    fn short_touches_are_taps_but_drags_are_not() {
         let mut controls = Controls::default();
-        controls.touch(TouchPhase::Started, 7, [10.0, 10.0]);
-        controls.touch(TouchPhase::Ended, 7, [10.0, 10.0]);
+        controls.touch(TouchPhase::Started, 7, [10.0, 20.0], 2.0);
+        controls.touch(TouchPhase::Ended, 7, [10.0, 20.0], 2.0);
+        assert_eq!(
+            controls.take_taps(),
+            [Tap { at: [10.0, 20.0], finger: true }],
+            "실제 픽셀 위치"
+        );
+        assert!(controls.take_taps().is_empty(), "한 번만");
+        assert!(!controls.step().action, "무엇을 눌렀는지 보기 전에는 행동이 아님");
+        controls.press_action();
         assert!(controls.step().action);
-        assert!(!controls.step().action, "한 번만");
+
+        controls.touch(TouchPhase::Started, 8, [10.0, 20.0], 1.0);
+        controls.touch(TouchPhase::Moved, 8, [90.0, 20.0], 1.0);
+        controls.touch(TouchPhase::Ended, 8, [90.0, 20.0], 1.0);
+        assert!(controls.take_taps().is_empty(), "끌면 이동");
     }
 }

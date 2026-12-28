@@ -9,6 +9,7 @@ mod brush;
 mod history;
 mod inspector;
 mod lens;
+mod palette;
 mod recent;
 mod session;
 mod theme;

@@ -10,7 +10,9 @@
 mod controls;
 mod files;
 mod gamepad;
+mod menu;
 mod quality;
+mod saves;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -18,7 +20,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use dotorama_engine::audio::Speaker;
 use dotorama_engine::render::{Gpu, Screen};
-use dotorama_engine::{Clock, Meter, Project, Shot, Stage, Target, View};
+use dotorama_engine::sim::Input;
+use dotorama_engine::{Clock, Hud, Meter, Project, Shot, Spot, Stage, Target, View};
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -29,10 +32,14 @@ pub use dotorama_engine::Game;
 
 use controls::Controls;
 use gamepad::Gamepad;
+use menu::{Command, Menu};
 use quality::Quality;
+use saves::Saves;
 
 /// 파일이 바뀌었는지 확인하는 간격
 const WATCH_EVERY: Duration = Duration::from_millis(400);
+/// 갑자기 꺼져도 이만큼만 잃습니다.
+const SAVE_EVERY: Duration = Duration::from_secs(10);
 
 pub struct App {
     title: String,
@@ -40,6 +47,7 @@ pub struct App {
     dev_assets: Option<String>,
     watch: bool,
     game: Option<Box<dyn Game>>,
+    saves: Option<String>,
 }
 
 impl App {
@@ -51,6 +59,7 @@ impl App {
             // 개발 중에는 씬 파일을 고치면 바로 반영합니다.
             watch: cfg!(debug_assertions),
             game: None,
+            saves: None,
         }
     }
 
@@ -66,6 +75,12 @@ impl App {
         self
     }
 
+    /// 자동으로 저장하고, 다음에 켜면 이어 합니다. `id`는 저장 폴더 이름입니다.
+    pub fn saves(mut self, id: &str) -> Self {
+        self.saves = Some(id.into());
+        self
+    }
+
     /// 창이 닫힐 때까지 실행합니다.
     pub fn run(self) -> Result<()> {
         env_logger::Builder::from_env(
@@ -73,7 +88,11 @@ impl App {
         )
         .init();
         let project = files::find_assets(self.dev_assets.as_deref())?;
-        let stage = Stage::load(&project, &self.scene)?;
+        let mut saves = self.saves.as_deref().and_then(Saves::new);
+        let stage = match saves.as_mut().and_then(|s| s.resume(&project)) {
+            Some(stage) => stage,
+            None => Stage::load(&project, &self.scene)?,
+        };
         let event_loop = EventLoop::new()?;
         event_loop.set_control_flow(ControlFlow::Poll);
         let mut runner = Runner {
@@ -85,6 +104,9 @@ impl App {
             controls: Controls::default(),
             gamepad: Gamepad::default(),
             meter: Meter::default(),
+            menu: Menu::default(),
+            saves,
+            saved: Instant::now(),
             last: Instant::now(),
             checked: Instant::now(),
             window: None,
@@ -112,6 +134,9 @@ struct Runner {
     controls: Controls,
     gamepad: Gamepad,
     meter: Meter,
+    menu: Menu,
+    saves: Option<Saves>,
+    saved: Instant,
     last: Instant,
     checked: Instant,
     fingerprint: u64,
@@ -176,9 +201,24 @@ impl ApplicationHandler for Runner {
         self.controls.handle(&event, open.window.scale_factor() as f32);
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::RedrawRequested => self.frame(),
+            WindowEvent::Focused(false) => self.save(),
+            WindowEvent::RedrawRequested => {
+                let command = self.frame();
+                if command == Some(Command::Quit) {
+                    event_loop.exit();
+                }
+            }
             _ => {}
         }
+    }
+
+    /// iPhone에서 홈으로 나갈 때. 다시 돌아오지 않고 꺼질 수 있으므로 여기서 저장합니다.
+    fn suspended(&mut self, _: &ActiveEventLoop) {
+        self.save();
+    }
+
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        self.save();
     }
 
     fn about_to_wait(&mut self, _: &ActiveEventLoop) {
@@ -189,7 +229,8 @@ impl ApplicationHandler for Runner {
 }
 
 impl Runner {
-    fn frame(&mut self) {
+    /// 한 프레임. 실행기 전체에 관한 명령이 나오면 돌려줍니다.
+    fn frame(&mut self) -> Option<Command> {
         let now = Instant::now();
         let elapsed = (now - self.last).as_secs_f32();
         self.last = now;
@@ -197,15 +238,31 @@ impl Runner {
         self.reload_if_changed(now);
         self.controls.gamepad(self.gamepad.poll());
 
+        let (mut command, mut pick) = self.press_spots();
+        if std::mem::take(&mut self.controls.menu) {
+            self.menu.toggle();
+        }
+        let place = self.stage.name().to_owned();
         for _ in 0..self.clock.advance(elapsed) {
-            let mut input = self.controls.step();
-            if let Some(game) = &mut self.app.game {
-                game.update(&mut self.stage, &mut input);
+            let input = Input { pick: pick.take(), ..self.controls.step() };
+            if self.menu.is_open() {
+                command = command.or(self.menu.steer(input));
+            } else if let Some(game) = &mut self.app.game {
+                self.stage.play_step(game.as_mut(), input);
+            } else {
+                self.stage.step(input);
             }
-            self.stage.step(input);
+        }
+        match command {
+            Some(Command::ToggleSound) => self.controls.muted ^= true,
+            Some(Command::Restart) => self.restart(),
+            Some(Command::Quit) | None => {}
+        }
+        if place != self.stage.name() || now - self.saved > SAVE_EVERY {
+            self.save();
         }
 
-        let Some(open) = &mut self.window else { return };
+        let Some(open) = &mut self.window else { return command };
         if open.speaker.muted() != self.controls.muted {
             open.speaker.set_muted(self.controls.muted);
         }
@@ -216,7 +273,7 @@ impl Runner {
             open.screen.resize(&open.gpu, size);
             log::info!("화면 크기: {}×{}", size[0], size[1]);
         }
-        let Some(frame) = open.screen.next(&open.gpu) else { return };
+        let Some(frame) = open.screen.next(&open.gpu) else { return command };
         let size = open.quality.internal_size(open.screen.size(), elapsed);
         let screen = open.screen.size();
         let lines = if self.controls.stats {
@@ -224,10 +281,59 @@ impl Runner {
         } else {
             Vec::new()
         };
+        let hud = Hud {
+            stats: &lines,
+            menu: self.menu.show(self.controls.muted),
+            button: self.controls.touched,
+        };
         let target = Target { view: &frame.view, screen, internal: size };
-        open.view.render(&self.stage, self.clock.alpha(), &Shot::default(), &lines, &target);
+        open.view.render(&self.stage, self.clock.alpha(), &Shot::default(), &hud, &target);
         open.window.pre_present_notify();
         frame.present(&open.gpu);
+        command
+    }
+
+    /// 짧게 누른 자리에 있는 것을 처리합니다. 돌려주는 값은 (메뉴 명령, 바로 고른 대답)
+    fn press_spots(&mut self) -> (Option<Command>, Option<usize>) {
+        let (mut command, mut pick) = (None, None);
+        for tap in self.controls.take_taps() {
+            match self.window.as_ref().and_then(|open| open.view.spot(tap.at)) {
+                Some(Spot::MenuButton) => self.menu.toggle(),
+                Some(Spot::MenuItem(item)) => command = self.menu.choose(item),
+                Some(Spot::Answer(answer)) => pick = Some(answer),
+                None => {
+                    // 대답이나 메뉴를 빗나간 터치가 엉뚱한 것을 고르지 않게 합니다.
+                    let choosing =
+                        self.stage.world.dialogue().is_some_and(|d| d.choosing().is_some());
+                    if tap.finger && !choosing && !self.menu.is_open() {
+                        self.controls.press_action();
+                    }
+                }
+            }
+        }
+        (command, pick)
+    }
+
+    fn save(&mut self) {
+        self.saved = Instant::now();
+        if let Some(saves) = &mut self.saves {
+            saves.store(&self.stage);
+        }
+    }
+
+    fn restart(&mut self) {
+        match Stage::load(&self.project, &self.app.scene) {
+            Ok(stage) => {
+                self.stage = stage;
+                if let Some(saves) = &mut self.saves {
+                    saves.clear();
+                }
+                if let Some(open) = &mut self.window {
+                    open.view.forget();
+                }
+            }
+            Err(error) => log::warn!("처음부터 시작할 수 없습니다. {error:#}"),
+        }
     }
 
     fn reload_if_changed(&mut self, now: Instant) {
@@ -240,7 +346,7 @@ impl Runner {
             return;
         }
         self.fingerprint = fingerprint;
-        match self.stage.reload(&self.project, &self.app.scene) {
+        match self.stage.reload(&self.project) {
             Ok(changes) => log::info!("씬 다시 읽음: {} 군데 바뀜", changes.len()),
             Err(error) => log::warn!("바뀐 씬을 읽을 수 없어 이전 상태를 유지합니다.\n{error:#}"),
         }

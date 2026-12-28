@@ -101,6 +101,9 @@ pub struct PlayRequest {
     pub scene: String,
     /// 플레이어 입력을 순서대로. 씬의 처음 상태에서 시작합니다.
     pub inputs: Vec<InputStep>,
+    /// 처음부터 기억하고 있을 것. 예: {"cat_found": 1}. 대화의 cases를 확인할 때 씁니다.
+    #[serde(default)]
+    pub memory: BTreeMap<String, i32>,
     /// 있으면 끝난 순간을 찍습니다. scene과 seconds는 무시됩니다.
     #[serde(default)]
     pub shot: Option<ShotRequest>,
@@ -109,13 +112,25 @@ pub struct PlayRequest {
 #[derive(Debug, Serialize)]
 pub struct PlayReport {
     pub seconds: f32,
+    /// 끝났을 때 있던 씬. 문으로 들어갔으면 시작한 씬과 다릅니다.
+    pub scene: String,
     /// 입력 하나가 끝날 때마다의 플레이어 상태
-    pub player_path: Vec<ActorState>,
+    pub player_path: Vec<PathPoint>,
     /// 실행하는 동안 나온 대사
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub said: Vec<Said>,
+    /// 끝났을 때 기억하고 있는 것 (만난 사람, 대사의 set)
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub memory: BTreeMap<String, i32>,
     /// 마지막 순간, 움직이는 엔티티 모두
     pub actors: Vec<ActorState>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PathPoint {
+    pub scene: String,
+    #[serde(flatten)]
+    pub state: ActorState,
 }
 
 /// 대화창에 나온 대사 하나
@@ -123,6 +138,9 @@ pub struct PlayReport {
 pub struct Said {
     pub id: String,
     pub text: String,
+    /// 고를 수 있던 대답. up과 down으로 옮기고 action으로 고릅니다.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<String>,
 }
 
 pub struct PlayResult {
@@ -175,7 +193,8 @@ impl Workbench {
 
     /// 씬과 씬이 쓰는 그림이 모두 온전한지 봅니다.
     pub fn check(&self, scene: &str) -> Result<()> {
-        Stage::load(&self.project, scene).map(|_| ())
+        let stage = Stage::load(&self.project, scene)?;
+        self.project.check_doors(scene, &stage.scene)
     }
 
     /// 무엇이 있는지 한눈에: 씬, 타일, 스프라이트
@@ -188,6 +207,10 @@ impl Workbench {
                     "name": scene.name,
                     "size": [scene.terrain.width(), scene.terrain.depth()],
                     "entities": scene.entities.len(),
+                    "doors": scene.entities.iter().filter_map(|e| {
+                        let door = e.door.as_ref()?;
+                        Some(format!("{} → {}/{}", e.id, door.scene, door.to))
+                    }).collect::<Vec<_>>(),
                 }),
                 Err(error) => json!({"scene": name, "error": format!("{error:#}")}),
             });
@@ -282,10 +305,9 @@ impl Workbench {
         let total: f32 = request.inputs.iter().map(|i| i.seconds).sum();
         steps(total)?;
         let mut stage = Stage::load(&self.project, &request.scene)?;
-        let player = stage.scene.entities.iter().find_map(|e| {
-            matches!(e.mover, Some(dotorama_engine::scene::Mover::Player { .. }))
-                .then(|| e.id.clone())
-        });
+        for (name, value) in &request.memory {
+            stage.world.memory.set(name, *value);
+        }
         let mut player_path = Vec::new();
         let mut said: Vec<Said> = Vec::new();
         let mut line = None;
@@ -303,18 +325,38 @@ impl Workbench {
                     && let Some(open) = stage.world.dialogue()
                 {
                     let id = stage.scene.entities[open.speaker].id.clone();
-                    said.push(Said { id, text: open.text().to_owned() });
+                    said.push(Said { id, text: open.text().to_owned(), choices: Vec::new() });
                 }
                 line = now;
+                let choices = stage.world.dialogue().and_then(|d| d.choosing());
+                if let (Some((choices, _)), Some(last)) = (choices, said.last_mut())
+                    && last.choices.is_empty()
+                {
+                    last.choices = choices.iter().map(|c| c.text.clone()).collect();
+                }
             }
-            let now = stage.world.actors().into_iter().find(|a| Some(&a.id) == player.as_ref());
-            player_path.extend(now);
+            // 문으로 들어가면 플레이어의 id도 달라질 수 있습니다.
+            let player =
+                stage.scene.entities.iter().find(|e| {
+                    matches!(e.mover, Some(dotorama_engine::scene::Mover::Player { .. }))
+                });
+            let state =
+                stage.world.actors().into_iter().find(|a| Some(&a.id) == player.map(|p| &p.id));
+            player_path
+                .extend(state.map(|state| PathPoint { scene: stage.name().to_owned(), state }));
         }
         let image = match &request.shot {
             Some(shot) => Some(self.capture(&stage, shot)?),
             None => None,
         };
-        let report = PlayReport { seconds: total, player_path, said, actors: stage.world.actors() };
+        let report = PlayReport {
+            seconds: total,
+            scene: stage.name().to_owned(),
+            player_path,
+            said,
+            memory: stage.world.memory.iter().map(|(k, v)| (k.to_owned(), v)).collect(),
+            actors: stage.world.actors(),
+        };
         Ok(PlayResult { report, image })
     }
 
@@ -438,10 +480,11 @@ mod tests {
         let (_dir, mut bench) = bench();
         let inputs =
             vec![InputStep { direction: Direction::Down, seconds: 1.0, run: false, action: false }];
-        let request = PlayRequest { scene: "village".into(), inputs, shot: None };
+        let request =
+            PlayRequest { scene: "village".into(), inputs, memory: BTreeMap::new(), shot: None };
         let report = bench.play(&request).unwrap().report;
         let start = bench.read_scene("village").unwrap().entity("hero").unwrap().pos;
-        let moved = report.player_path[0].pos[2] - start[1];
+        let moved = report.player_path[0].state.pos[2] - start[1];
         assert!((2.5..3.5).contains(&moved), "{moved}");
     }
 
@@ -451,9 +494,53 @@ mod tests {
         let step =
             |direction, seconds, action| InputStep { direction, seconds, run: false, action };
         let inputs = vec![step(Direction::Right, 0.3, false), step(Direction::Stay, 0.5, true)];
-        let request = PlayRequest { scene: "village".into(), inputs, shot: None };
+        let request =
+            PlayRequest { scene: "village".into(), inputs, memory: BTreeMap::new(), shot: None };
         let said = bench.play(&request).unwrap().report.said;
         assert_eq!(said.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["sign"]);
+    }
+
+    /// 집에 들어가 고양이를 찾고 소녀에게 알려 주기까지, 데모의 이야기를 끝까지 해 봅니다.
+    #[test]
+    fn the_lost_cat_story_can_be_finished() {
+        let (_dir, mut bench) = bench();
+        let mut play = |scene: &str, memory: Value, script: &str| {
+            let request = PlayRequest {
+                scene: scene.into(),
+                inputs: crate::script_steps(script).unwrap(),
+                memory: serde_json::from_value(memory).unwrap(),
+                shot: None,
+            };
+            bench.play(&request).unwrap().report
+        };
+        let report = play("house", json!({}), "up:1.1,right:0.2,act:0.1,act:0.1,act:0.1,act:0.1");
+        assert_eq!(report.said[0].id, "cat", "{:?}", report.said);
+        assert_eq!(report.said[1].choices, ["소녀가 기다려", "그냥 둔다"]);
+        let report = play(
+            "house",
+            json!({}),
+            "up:1.1,right:0.2,act:0.1,act:0.1,act:0.1,act:0.1,act:0.1,act:0.1,act:0.1",
+        );
+        assert_eq!(report.memory.get("cat_found"), Some(&1), "{report:?}");
+
+        let report = play("house", json!({}), "down:0.2,stay:0.2,down:0.8,stay:1.0");
+        assert_eq!(report.scene, "village", "{report:?}");
+    }
+
+    #[test]
+    fn a_door_to_nowhere_is_not_saved() {
+        let (_dir, bench) = bench();
+        let change = |to: &str| {
+            bench.edit(
+                "village",
+                &edits(
+                    json!([{"op": "update", "id": "house_a_door", "set": {"door": {"to": to}}}]),
+                ),
+            )
+        };
+        let message = format!("{:#}", change("attic").unwrap_err());
+        assert!(message.contains("house_a_door.door") && message.contains("exit"), "{message}");
+        assert!(change("exit").is_ok());
     }
 
     #[test]
@@ -483,7 +570,8 @@ mod tests {
     fn overview_lists_demo_content() {
         let (_dir, bench) = bench();
         let overview = bench.overview().unwrap();
-        assert_eq!(overview["scenes"][0]["scene"], "village");
+        assert_eq!(overview["scenes"][0]["scene"], "house");
+        assert_eq!(overview["scenes"][0]["doors"], json!(["exit → village/house_a_door"]));
         assert!(
             overview["sprites"]["sprites/hero.json"]["anims"].to_string().contains("walk_side")
         );

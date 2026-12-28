@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::{MAX_SIDE, Mover, Scene};
+use crate::{Choice, Door, MAX_SIDE, Mover, Scene, Talk};
 
 /// 씬의 문제 하나. `at`은 JSON 안의 위치입니다.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,17 +91,18 @@ impl Scene {
                 }
             }
             if let Some(talk) = &entity.talk {
-                if talk.lines.is_empty() {
-                    report(at(".talk.lines"), "대사가 하나 이상 필요합니다".into());
-                }
-                if talk.lines.iter().chain(&talk.again).any(|line| line.trim().is_empty()) {
-                    report(at(".talk"), "빈 대사가 있습니다. 지우거나 내용을 적으세요".into());
-                }
+                check_talk(talk, &mut |place, message| report(at(place), message.into()));
                 if !(0.25..=4.0).contains(&talk.voice) {
                     report(at(".talk.voice"), "0.25~4.0이어야 합니다".into());
                 }
                 if !(0.3..=8.0).contains(&talk.reach) {
                     report(at(".talk.reach"), "0.3~8.0이어야 합니다".into());
+                }
+            }
+            if let Some(door) = &entity.door {
+                check_door(door, &mut |place, message| report(at(place), message.into()));
+                if entity.mover.is_some() {
+                    report(at(".door"), "움직이는 엔티티는 문이 될 수 없습니다".into());
                 }
             }
             if let Some(sound) = &entity.sound {
@@ -155,6 +156,56 @@ impl Scene {
     }
 }
 
+fn check_talk(talk: &Talk, report: &mut impl FnMut(&str, &str)) {
+    let blank = |lines: &[String]| lines.iter().any(|line| line.trim().is_empty());
+    let scripts = std::iter::once((".talk", &talk.lines, &talk.choices, &talk.set))
+        .chain(talk.cases.iter().map(|c| (".talk.cases", &c.lines, &c.choices, &c.set)));
+    for (place, lines, choices, set) in scripts {
+        if lines.is_empty() {
+            report(&format!("{place}.lines"), "대사가 하나 이상 필요합니다");
+        }
+        if blank(lines) || choices.iter().any(|c| blank(&c.lines)) {
+            report(place, "빈 대사가 있습니다. 지우거나 내용을 적으세요");
+        }
+        if !choices.is_empty() && !(2..=4).contains(&choices.len()) {
+            report(&format!("{place}.choices"), "대답은 2~4개여야 합니다");
+        }
+        if choices.iter().any(|c| c.text.trim().is_empty() || c.text.chars().count() > MAX_CHOICE) {
+            report(&format!("{place}.choices.text"), "1~24글자여야 한 줄에 들어갑니다");
+        }
+        let names = |c: &Choice| c.set.keys().cloned().collect::<Vec<_>>();
+        if set.keys().cloned().chain(choices.iter().flat_map(names)).any(|n| !good_name(&n)) {
+            report(&format!("{place}.set"), BAD_NAME);
+        }
+    }
+    if blank(&talk.again) {
+        report(".talk.again", "빈 대사가 있습니다. 지우거나 내용을 적으세요");
+    }
+    if talk.cases.iter().any(|c| !good_name(&c.when)) {
+        report(".talk.cases.when", BAD_NAME);
+    }
+}
+
+fn check_door(door: &Door, report: &mut impl FnMut(&str, &str)) {
+    if door.scene.is_empty() || door.scene.contains(['/', '\\', '.']) {
+        report(".door.scene", "scenes 폴더의 파일 이름만 확장자 없이 적으세요. 예: house");
+    }
+    if door.to.is_empty() {
+        report(".door.to", "도착할 엔티티 id를 적으세요");
+    }
+    // 이보다 얇으면 달리는 한 걸음에 지나쳐 버릴 수 있습니다.
+    if door.size.iter().any(|side| !(0.3..=16.0).contains(side)) {
+        report(".door.size", "두 변 모두 0.3~16이어야 합니다");
+    }
+}
+
+const MAX_CHOICE: usize = 24;
+const BAD_NAME: &str = "기억 이름은 비울 수 없고 `/`를 쓸 수 없습니다. `/`는 엔진이 씁니다";
+
+fn good_name(name: &str) -> bool {
+    !name.trim().is_empty() && !name.contains('/')
+}
+
 #[cfg(test)]
 mod tests {
     use crate::test_scene;
@@ -188,6 +239,33 @@ mod tests {
         scene.audio.music = Some(crate::Track { file: "a.ogg".into(), volume: -1.0 });
         let text = scene.validate().iter().map(ToString::to_string).collect::<Vec<_>>().join("\n");
         for part in ["빈 대사", ".talk.voice", ".sound.radius", "audio.music.volume"] {
+            assert!(text.contains(part), "{part} 없음:\n{text}");
+        }
+    }
+
+    #[test]
+    fn doors_choices_and_memory_names_are_checked() {
+        let mut scene = test_scene::small();
+        let lamp = &mut scene.entities[1];
+        lamp.door = serde_json::from_str(
+            r#"{"scene": "../house", "to": "", "enter": "up", "size": [1.0, 0.1]}"#,
+        )
+        .unwrap();
+        *lamp.talk.as_mut().unwrap() = serde_json::from_str(
+            r#"{"lines": ["켤까?"], "choices": [{"text": "네"}], "set": {"a/b": 1},
+                "cases": [{"when": "", "lines": []}]}"#,
+        )
+        .unwrap();
+        let text = scene.validate().iter().map(ToString::to_string).collect::<Vec<_>>().join("\n");
+        for part in [
+            ".door.scene",
+            ".door.to",
+            ".door.size",
+            ".talk.choices",
+            ".talk.set",
+            ".talk.cases.lines",
+            ".talk.cases.when",
+        ] {
             assert!(text.contains(part), "{part} 없음:\n{text}");
         }
     }

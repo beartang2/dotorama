@@ -8,6 +8,8 @@ pub struct Pad {
     pub run: bool,
     /// 앞 프레임 이후 행동 버튼을 새로 눌렀는지
     pub action: bool,
+    /// 앞 프레임 이후 메뉴 버튼을 새로 눌렀는지
+    pub menu: bool,
 }
 
 #[cfg(not(target_os = "ios"))]
@@ -47,7 +49,7 @@ mod real {
     impl Gamepad {
         pub fn poll(&mut self) -> Pad {
             let Some(gilrs) = &mut self.gilrs else { return Pad::default() };
-            let mut action = false;
+            let (mut action, mut menu) = (false, false);
             while let Some(event) = gilrs.next_event() {
                 match event.event {
                     EventType::Connected => {
@@ -56,6 +58,7 @@ mod real {
                     EventType::ButtonPressed(button, _) => {
                         self.active = Some(event.id);
                         action |= button == Button::South;
+                        menu |= button == Button::Start;
                     }
                     EventType::AxisChanged(_, value, _) if value.abs() > 0.5 => {
                         self.active = Some(event.id);
@@ -78,6 +81,7 @@ mod real {
                 direction: blend(stick, cross),
                 run: run.into_iter().any(|b| pad.is_pressed(b)),
                 action,
+                menu,
             }
         }
     }

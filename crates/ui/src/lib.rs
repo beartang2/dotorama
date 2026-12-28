@@ -11,4 +11,4 @@ mod widgets;
 pub use atlas::{ATLAS_SIDE, Atlas};
 pub use canvas::{Canvas, Quad, Rgba};
 pub use font::{Font, Glyph, Line};
-pub use widgets::{Speech, dialogue, prompt, stats};
+pub use widgets::{Answers, Menu, Speech, curtain, dialogue, menu, menu_button, prompt, stats};

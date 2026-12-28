@@ -8,6 +8,8 @@ use dotorama_assets::{Sheet, Tiles};
 use dotorama_audio::Clip;
 use dotorama_scene::{Mover, Scene, TileKind};
 
+use crate::stage::arrival;
+
 /// 게임 하나의 에셋 폴더.
 ///
 /// ```text
@@ -78,10 +80,28 @@ impl Project {
     pub fn save_scene(&self, name: &str, scene: &Scene) -> Result<()> {
         check(scene)?;
         Assets::load(self, scene)?;
+        self.check_doors(name, scene)?;
         let path = self.scene_path(name)?;
         let temporary = path.with_extension("json.tmp");
         fs::write(&temporary, scene.to_json())?;
         fs::rename(&temporary, &path)?;
+        Ok(())
+    }
+
+    /// 문마다 갈 씬과 도착할 자리가 있는지 봅니다.
+    ///
+    /// 두 씬이 서로를 가리키므로 읽을 때마다 확인하면 하나가 깨졌을 때 둘 다 열 수 없습니다.
+    /// 그래서 저장할 때와 `check` 명령에서만 확인합니다.
+    pub fn check_doors(&self, name: &str, scene: &Scene) -> Result<()> {
+        for entity in &scene.entities {
+            let Some(door) = &entity.door else { continue };
+            let found = if door.scene == name {
+                arrival(scene, &door.to)
+            } else {
+                self.load_scene(&door.scene).and_then(|target| arrival(&target, &door.to))
+            };
+            found.with_context(|| format!("{}.door: `{}` 씬", entity.id, door.scene))?;
+        }
         Ok(())
     }
 
@@ -186,6 +206,10 @@ impl Assets {
         Ok(assets)
     }
 
+    pub fn project(&self) -> &Project {
+        &self.project
+    }
+
     /// 소리 파일을 찾습니다. 처음 쓰는 파일이면 열어서 확인합니다.
     pub fn clip(&mut self, file: &str) -> Result<Clip> {
         if let Some(clip) = self.clips.get(file) {
@@ -225,10 +249,14 @@ fn sound_files(scene: &Scene, tiles: &Tiles) -> Vec<(String, String)> {
         .entities
         .iter()
         .filter_map(|e| Some((format!("{}.sound", e.id), e.sound.as_ref()?.file.clone())));
+    let doors = scene
+        .entities
+        .iter()
+        .filter_map(|e| Some((format!("{}.door.sound", e.id), e.door.as_ref()?.sound.clone()?)));
     let steps = scene.terrain.legend.values().filter_map(|name| {
         Some((format!("타일 `{name}`.step"), tiles.def.tiles.get(name)?.step.clone()?))
     });
-    scene_wide.chain(placed).chain(steps).collect()
+    scene_wide.chain(placed).chain(doors).chain(steps).collect()
 }
 
 #[cfg(test)]

@@ -258,6 +258,21 @@ def lamp():
     return (click + bell) * np.clip((0.9 - t) / 0.1, 0, 1)
 
 
+def door():
+    """걸쇠가 풀리는 소리, 짧은 삐걱, 닫히는 울림"""
+    t = seconds(0.7)
+    out = np.zeros(len(t))
+    for at, freq, volume in [(0.0, 900, 0.5), (0.06, 640, 0.7), (0.42, 110, 1.0)]:
+        late = np.maximum(t - at, 0)
+        hit = np.sin(2 * np.pi * freq * late) + 0.6 * rng.normal(size=len(t)) * np.exp(-late * 160)
+        out += volume * hit * np.exp(-late * (26 if freq < 200 else 90)) * (t >= at)
+    # 삐걱: 끊겼다 붙었다 하는 마찰을 높이가 오르는 톱니로 흉내 냅니다.
+    creak = (t > 0.12) & (t < 0.40)
+    phase = np.cumsum((210 + 190 * t) / RATE)
+    out += 0.16 * creak * (2 * (phase % 1) - 1) * np.sin(np.pi * np.clip((t - 0.12) / 0.28, 0, 1)) ** 2
+    return out * np.clip((0.7 - t) / 0.08, 0, 1)
+
+
 def main():
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
@@ -272,6 +287,7 @@ def main():
     save(folder, "step_dirt", step(300, 1800, 0.65, 85, 42), 0.42)
     save(folder, "letter", letter(), 0.35)
     save(folder, "lamp", lamp(), 0.4)
+    save(folder, "door", door(), 0.45)
 
 
 main()

@@ -1,0 +1,11 @@
+{
+  "image": "bookshelf.png",
+  "frame": [30, 33],
+  "pixels_per_unit": 16,
+  "anims": {
+    "idle": {
+      "frames": [0],
+      "fps": 8
+    }
+  }
+}
