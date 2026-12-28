@@ -10,6 +10,8 @@ use dotorama_engine::scene::{Change, Scene, diff};
 use dotorama_engine::sim::Input;
 use dotorama_engine::{Clock, Project, Stage};
 
+use crate::history::{Direction, History};
+
 const WATCH_EVERY: Duration = Duration::from_millis(300);
 const LOG_LINES: usize = 60;
 
@@ -23,6 +25,9 @@ pub struct Session {
     pub log: VecDeque<Entry>,
     /// 지금 파일에 있는 문제. 고칠 때까지 마지막으로 멀쩡했던 씬을 보여 줍니다.
     pub problem: Option<String>,
+    pub history: History<Scene>,
+    /// 파일에 저장된 씬. 드래그하는 동안에는 `stage.scene`이 이것보다 앞서 있습니다.
+    saved: Scene,
     clock: Clock,
     last: Instant,
     checked: Instant,
@@ -46,6 +51,8 @@ impl Session {
             project,
             scenes,
             scene,
+            saved: stage.scene.clone(),
+            history: History::default(),
             stage,
             playing: true,
             speaker: Speaker::default(),
@@ -59,6 +66,11 @@ impl Session {
         Ok(session)
     }
 
+    /// 파일이 바뀔 때마다 달라지는 값
+    pub fn version(&self) -> u64 {
+        self.fingerprint
+    }
+
     pub fn note(&mut self, text: String) {
         self.log.push_front(Entry { at: Instant::now(), text });
         self.log.truncate(LOG_LINES);
@@ -68,7 +80,11 @@ impl Session {
     pub fn start(&mut self, scene: &str) {
         match Stage::load(&self.project, scene) {
             Ok(stage) => {
+                self.saved = stage.scene.clone();
                 self.stage = stage;
+                if self.scene != scene {
+                    self.history = History::default();
+                }
                 self.scene = scene.to_owned();
                 self.problem = None;
             }
@@ -80,64 +96,110 @@ impl Session {
         if self.playing { self.clock.alpha() } else { 1.0 }
     }
 
-    /// 시간을 흘려보내고 파일 변경을 확인합니다. 다시 읽었으면 true
-    pub fn update(&mut self, input: Input) -> bool {
+    /// 시간을 흘려보냅니다.
+    pub fn run(&mut self, input: Input) {
         let now = Instant::now();
         let elapsed = (now - self.last).as_secs_f32();
         self.last = now;
         if self.playing {
-            for _ in 0..self.clock.advance(elapsed) {
-                self.stage.step(input);
+            // 한 번에 여러 스텝을 지나도 행동 버튼은 한 번만 눌립니다.
+            for step in 0..self.clock.advance(elapsed) {
+                self.stage.step(Input { action: input.action && step == 0, ..input });
             }
         }
         // 멈추면 소리도 서서히 멈춥니다.
         let mix = if self.playing { self.stage.mix() } else { Mix::default() };
         self.speaker.play(&mix);
-        if now - self.checked < WATCH_EVERY {
-            return false;
+    }
+
+    /// 가끔 파일이 바뀌었는지 확인합니다.
+    pub fn watch(&mut self) {
+        if self.checked.elapsed() >= WATCH_EVERY {
+            self.checked = Instant::now();
+            self.absorb();
         }
-        self.checked = now;
+    }
+
+    /// 다른 곳에서 고친 파일을 받아들입니다. 이것도 되돌릴 수 있습니다.
+    fn absorb(&mut self) {
         let fingerprint = self.project.fingerprint();
         if fingerprint == self.fingerprint {
-            return false;
+            return;
         }
         self.fingerprint = fingerprint;
         self.scenes = self.project.scene_names().unwrap_or_default();
         match self.stage.reload(&self.project, &self.scene) {
-            Ok(changes) => {
+            Ok(_) => {
                 self.problem = None;
-                self.note(format!("파일에서 바뀜: {}", describe(&changes)));
+                self.settle("파일에서 바뀜");
             }
             Err(error) => self.problem = Some(format!("{error:#}")),
         }
-        true
     }
 
     /// 파일의 최신 내용에 `change`만 얹어 저장합니다. 그 사이 Claude가 고친 다른 부분은 그대로 남습니다.
-    pub fn save(&mut self, change: impl FnOnce(&mut Scene)) {
-        match self.try_save(change) {
-            Ok(changes) => {
-                self.problem = None;
-                self.note(format!("Studio에서 저장: {}", describe(&changes)));
-            }
-            Err(error) => self.problem = Some(format!("저장하지 못했습니다. {error:#}")),
-        }
+    pub fn save(&mut self, change: impl FnOnce(&mut Scene) -> Result<()>) {
+        self.absorb();
+        let written = (|| {
+            let mut scene = self.project.load_scene(&self.scene)?;
+            change(&mut scene)?;
+            self.project.save_scene(&self.scene, &scene)
+        })();
         self.fingerprint = self.project.fingerprint();
+        match written.and_then(|()| self.stage.reload(&self.project, &self.scene)) {
+            Ok(_) => {
+                self.problem = None;
+                self.settle("Studio에서 저장");
+            }
+            Err(error) => {
+                self.discard();
+                self.problem = Some(format!("저장하지 못했습니다. {error:#}"));
+            }
+        }
     }
 
-    fn try_save(&mut self, change: impl FnOnce(&mut Scene)) -> Result<Vec<Change>> {
-        let before = self.project.load_scene(&self.scene)?;
-        let mut after = before.clone();
-        change(&mut after);
-        self.project.save_scene(&self.scene, &after)?;
-        self.stage.reload(&self.project, &self.scene)?;
-        Ok(diff(&before, &after))
+    /// 되돌리거나 다시 합니다.
+    pub fn travel(&mut self, direction: Direction) {
+        self.absorb();
+        let Some(step) = self.history.peek(direction).cloned() else { return };
+        let result = (self.project.save_scene(&self.scene, &step.state))
+            .and_then(|()| self.stage.reload(&self.project, &self.scene));
+        self.fingerprint = self.project.fingerprint();
+        match result {
+            Ok(_) => {
+                let before = std::mem::replace(&mut self.saved, self.stage.scene.clone());
+                self.history.travel(direction, before);
+                self.problem = None;
+                let verb = if direction == Direction::Undo { "되돌림" } else { "다시 함" };
+                self.note(format!("{verb}: {}", step.label));
+            }
+            Err(error) => self.problem = Some(format!("{error:#}")),
+        }
+    }
+
+    /// 저장하지 않은 드래그를 버리고 파일 내용으로 돌아갑니다.
+    pub fn discard(&mut self) {
+        self.stage.preview(self.saved.clone());
+    }
+
+    /// 방금 읽은 씬을 저장된 상태로 삼고, 바뀐 것을 기록에 남깁니다.
+    fn settle(&mut self, how: &str) {
+        let changes = diff(&self.saved, &self.stage.scene);
+        let before = std::mem::replace(&mut self.saved, self.stage.scene.clone());
+        if changes.is_empty() {
+            // 씬은 그대로이고 그림이나 소리 파일만 바뀐 경우
+            self.note(format!("{how}: 그림과 소리"));
+            return;
+        }
+        let label = describe(&changes);
+        self.note(format!("{how}: {label}"));
+        self.history.record(label, before);
     }
 }
 
 fn describe(changes: &[Change]) -> String {
     let list: Vec<_> = changes.iter().map(ToString::to_string).collect();
-    if list.is_empty() { "그림".into() } else { summarize(&list) }
+    summarize(&list)
 }
 
 fn summarize(list: &[String]) -> String {
@@ -150,7 +212,69 @@ fn summarize(list: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::Path;
+
     use super::*;
+
+    fn session() -> (tempfile::TempDir, Session) {
+        let dir = tempfile::tempdir().unwrap();
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../games/lantern/assets");
+        for folder in ["scenes", "tiles", "sprites", "sounds"] {
+            fs::create_dir(dir.path().join(folder)).unwrap();
+            for entry in fs::read_dir(from.join(folder)).unwrap() {
+                let entry = entry.unwrap();
+                fs::copy(entry.path(), dir.path().join(folder).join(entry.file_name())).unwrap();
+            }
+        }
+        let session = Session::open(dir.path().to_owned()).unwrap();
+        (dir, session)
+    }
+
+    #[test]
+    fn edits_from_studio_and_from_files_can_both_be_undone() {
+        let (_dir, mut session) = session();
+        let hero =
+            |s: &Session| s.project.load_scene("village").unwrap().entity("hero").unwrap().pos;
+        let start = hero(&session);
+
+        session.save(|scene| {
+            scene.entities[0].pos = [10.0, 17.0];
+            Ok(())
+        });
+        // Claude가 파일을 직접 고친 상황
+        let mut scene = session.project.load_scene("village").unwrap();
+        scene.entities[0].pos = [12.0, 17.0];
+        session.project.save_scene("village", &scene).unwrap();
+        session.absorb();
+        assert_eq!(session.stage.scene.entities[0].pos, [12.0, 17.0]);
+
+        session.travel(Direction::Undo);
+        assert_eq!(hero(&session), [10.0, 17.0]);
+        session.travel(Direction::Undo);
+        assert_eq!(hero(&session), start);
+        session.travel(Direction::Undo);
+        assert_eq!(hero(&session), start, "더 되돌릴 것이 없으면 그대로");
+        session.travel(Direction::Redo);
+        assert_eq!(hero(&session), [10.0, 17.0]);
+        assert_eq!(session.stage.scene.entities[0].pos, [10.0, 17.0]);
+    }
+
+    #[test]
+    fn rejected_edit_restores_the_view() {
+        let (_dir, mut session) = session();
+        let before = session.stage.scene.clone();
+        let mut broken = before.clone();
+        broken.entities[0].pos = [900.0, 0.0];
+        session.stage.preview(broken);
+        session.save(|scene| {
+            scene.entities[0].pos = [900.0, 0.0];
+            Ok(())
+        });
+        assert!(session.problem.is_some());
+        assert_eq!(session.stage.scene, before);
+        assert!(session.history.peek(Direction::Undo).is_none());
+    }
 
     #[test]
     fn long_change_lists_are_shortened() {

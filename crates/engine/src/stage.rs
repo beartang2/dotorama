@@ -60,11 +60,6 @@ impl Stage {
         self.scene = scene;
     }
 
-    /// 화면의 한 점(0~1)에 보이는 엔티티를 찾습니다.
-    pub fn pick(&self, at: [f32; 2], aspect: f32, shot: &Shot) -> Option<&str> {
-        extract::pick(self, at, aspect, shot)
-    }
-
     /// 1/60초 진행합니다.
     pub fn step(&mut self, input: Input) {
         self.world.step(&self.scene, input);

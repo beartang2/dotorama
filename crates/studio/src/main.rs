@@ -5,10 +5,14 @@
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod brush;
+mod history;
 mod inspector;
+mod lens;
 mod recent;
 mod session;
 mod theme;
+mod toolbar;
 mod ui;
 mod viewport;
 

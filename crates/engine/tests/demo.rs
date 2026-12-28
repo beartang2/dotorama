@@ -21,6 +21,19 @@ fn clicking_the_middle_of_the_screen_finds_the_followed_hero() {
 }
 
 #[test]
+fn ground_points_survive_a_round_trip_through_the_screen() {
+    let (_, stage) = demo();
+    let shot = Shot { at: Some([15.5, 8.0]), distance: Some(20.0), ..Default::default() };
+    // 광장, 계단 위 언덕, 강물
+    for [x, z] in [[15.5, 14.5], [15.5, 3.5], [27.0, 11.5]] {
+        let surface = stage.world.ground.surface([x, z].into());
+        let at = stage.project([x, surface, z].into(), 1.6, &shot).unwrap();
+        let back = stage.pick_ground(at, 1.6, &shot).unwrap();
+        assert!(back.distance([x, surface, z].into()) < 0.1, "{x},{z} → {back}");
+    }
+}
+
+#[test]
 fn walking_and_places_make_the_right_sounds() {
     let (_, mut stage) = demo();
     let names = |stage: &mut Stage| -> (Vec<String>, Vec<String>) {

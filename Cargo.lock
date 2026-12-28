@@ -686,9 +686,11 @@ dependencies = [
  "egui-wgpu",
  "egui-winit",
  "env_logger",
+ "glam",
  "log",
  "pollster 1.0.3",
  "rfd",
+ "serde_json",
  "tempfile",
  "winit",
 ]

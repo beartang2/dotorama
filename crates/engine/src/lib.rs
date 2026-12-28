@@ -7,6 +7,7 @@ mod extract;
 mod meter;
 mod mix;
 mod overlay;
+mod pick;
 mod project;
 mod stage;
 mod terrain_mesh;

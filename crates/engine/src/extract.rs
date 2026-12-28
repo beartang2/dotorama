@@ -109,30 +109,7 @@ pub fn frame(stage: &Stage, alpha: f32, aspect: f32, shot: &Shot) -> FrameInput 
     }
 }
 
-/// 화면에서 쏜 광선이 처음 닿는 스프라이트
-pub fn pick<'a>(stage: &'a Stage, at: [f32; 2], aspect: f32, shot: &Shot) -> Option<&'a str> {
-    let camera = camera(stage, 1.0, aspect, shot);
-    let ndc = Vec3::new(at[0] * 2.0 - 1.0, 1.0 - at[1] * 2.0, 0.5);
-    let eye = camera.eye();
-    let ray = camera.view_proj(aspect).inverse().project_point3(ndc) - eye;
-    let mut best: Option<(f32, &str)> = None;
-    for (entity, pose) in stage.scene.entities.iter().zip(stage.world.poses(1.0)) {
-        let Some(sprite) = &entity.sprite else { continue };
-        let Some((_, sheet)) = stage.assets.sheet(&sprite.sheet) else { continue };
-        // 스프라이트는 z가 일정한 판이므로, 광선이 그 z에 닿는 곳만 보면 됩니다.
-        let t = (pose.position.z - eye.z) / ray.z;
-        let hit = eye + ray * t - pose.position;
-        let [width, height] = sheet.size_units();
-        let inside =
-            hit.x.abs() < width * 0.5 && (0.0..height / camera.pitch.cos()).contains(&hit.y);
-        if t > 0.0 && inside && best.is_none_or(|(near, _)| t < near) {
-            best = Some((t, &entity.id));
-        }
-    }
-    best.map(|(_, id)| id)
-}
-
-fn camera(stage: &Stage, alpha: f32, aspect: f32, shot: &Shot) -> CameraView {
+pub(crate) fn camera(stage: &Stage, alpha: f32, aspect: f32, shot: &Shot) -> CameraView {
     let camera = &stage.scene.camera;
     let focus = match shot.at {
         Some(at) => {
