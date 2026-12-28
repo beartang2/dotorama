@@ -20,7 +20,6 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use dotorama_engine::audio::Speaker;
 use dotorama_engine::render::{Gpu, Screen};
-use dotorama_engine::sim::Input;
 use dotorama_engine::{Clock, Hud, Meter, Project, Shot, Spot, Stage, Target, View};
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
@@ -238,13 +237,13 @@ impl Runner {
         self.reload_if_changed(now);
         self.controls.gamepad(self.gamepad.poll());
 
-        let (mut command, mut pick) = self.press_spots();
+        let mut command = self.press_spots();
         if std::mem::take(&mut self.controls.menu) {
             self.menu.toggle();
         }
         let place = self.stage.name().to_owned();
         for _ in 0..self.clock.advance(elapsed) {
-            let input = Input { pick: pick.take(), ..self.controls.step() };
+            let input = self.controls.step();
             if self.menu.is_open() {
                 command = command.or(self.menu.steer(input));
             } else if let Some(game) = &mut self.app.game {
@@ -287,20 +286,22 @@ impl Runner {
             button: self.controls.touched,
         };
         let target = Target { view: &frame.view, screen, internal: size };
-        open.view.render(&self.stage, self.clock.alpha(), &Shot::default(), &hud, &target);
+        // 멈춘 동안에도 시계는 흐르므로, 마지막 자리에 고정하지 않으면 걷던 캐릭터가 떨립니다.
+        let alpha = if self.menu.is_open() { 1.0 } else { self.clock.alpha() };
+        open.view.render(&self.stage, alpha, &Shot::default(), &hud, &target);
         open.window.pre_present_notify();
         frame.present(&open.gpu);
         command
     }
 
-    /// 짧게 누른 자리에 있는 것을 처리합니다. 돌려주는 값은 (메뉴 명령, 바로 고른 대답)
-    fn press_spots(&mut self) -> (Option<Command>, Option<usize>) {
-        let (mut command, mut pick) = (None, None);
+    /// 짧게 누른 자리에 있는 것을 처리합니다. 메뉴에서 명령을 골랐으면 돌려줍니다.
+    fn press_spots(&mut self) -> Option<Command> {
+        let mut command = None;
         for tap in self.controls.take_taps() {
             match self.window.as_ref().and_then(|open| open.view.spot(tap.at)) {
                 Some(Spot::MenuButton) => self.menu.toggle(),
                 Some(Spot::MenuItem(item)) => command = self.menu.choose(item),
-                Some(Spot::Answer(answer)) => pick = Some(answer),
+                Some(Spot::Answer(answer)) => self.controls.press_answer(answer),
                 None => {
                     // 대답이나 메뉴를 빗나간 터치가 엉뚱한 것을 고르지 않게 합니다.
                     let choosing =
@@ -311,7 +312,7 @@ impl Runner {
                 }
             }
         }
-        (command, pick)
+        command
     }
 
     fn save(&mut self) {

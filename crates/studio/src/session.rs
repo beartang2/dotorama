@@ -30,6 +30,8 @@ pub struct Session {
     /// 파일에 저장된 씬. 드래그하는 동안에는 `stage.scene`이 이것보다 앞서 있습니다.
     saved: Scene,
     clock: Clock,
+    /// 아직 전달하지 못한 행동 버튼. 빠른 화면에서는 스텝이 없는 프레임도 있습니다.
+    action: bool,
     last: Instant,
     checked: Instant,
     fingerprint: u64,
@@ -59,6 +61,7 @@ impl Session {
             log: VecDeque::new(),
             problem: None,
             clock: Clock::default(),
+            action: false,
             last: now,
             checked: now,
         };
@@ -125,9 +128,11 @@ impl Session {
         self.last = now;
         let left = self.scene().to_owned();
         if self.playing {
-            // 한 번에 여러 스텝을 지나도 행동 버튼은 한 번만 눌립니다.
-            for step in 0..self.clock.advance(elapsed) {
-                self.stage.step(Input { action: input.action && step == 0, ..input });
+            self.action |= input.action;
+            for _ in 0..self.clock.advance(elapsed) {
+                // 한 번에 여러 스텝을 지나도 행동 버튼은 한 번만 눌립니다.
+                let action = std::mem::take(&mut self.action);
+                self.stage.step(Input { action, ..input });
             }
         }
         // 멈추면 소리도 서서히 멈춥니다.
@@ -316,6 +321,23 @@ mod tests {
         assert_eq!(session.stage.scene.entities[0].pos, [10.0, 17.0]);
         session.travel(Direction::Undo);
         assert_eq!(session.stage.scene.entities[0].pos, start);
+    }
+
+    #[test]
+    fn a_press_between_steps_is_not_lost() {
+        let (_dir, mut session) = session();
+        let sign = session.stage.scene.entity("sign").unwrap().pos;
+        session.stage.world.place_player(
+            &session.stage.scene,
+            [sign[0] - 0.7, sign[1]].into(),
+            dotorama_engine::sim::Facing::Right,
+        );
+        // 스텝이 없을 만큼 짧은 프레임에 누르고, 다음 프레임에서 진행합니다.
+        session.last = Instant::now();
+        session.run(Input { action: true, ..Default::default() });
+        session.last -= Duration::from_millis(50);
+        session.run(Input::default());
+        assert!(session.stage.world.dialogue().is_some());
     }
 
     #[test]

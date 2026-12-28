@@ -25,6 +25,8 @@ pub struct Controls {
     /// 다른 창을 쓰는 중. 게임패드는 창과 상관없이 신호가 오므로 직접 걸러야 합니다.
     away: bool,
     action: bool,
+    /// 직접 누른 대답의 번호
+    pick: Option<usize>,
     fingers: u32,
     /// 성능 표시를 켰는지. F3 또는 세 손가락 터치로 바꿉니다.
     pub stats: bool,
@@ -150,7 +152,14 @@ impl Controls {
         self.action = true;
     }
 
-    /// 한 스텝의 입력. 행동은 한 번만 전달하고 비웁니다.
+    /// 화면에 뜬 대답을 직접 눌렀을 때
+    pub fn press_answer(&mut self, answer: usize) {
+        self.pick = Some(answer);
+    }
+
+    /// 한 스텝의 입력. 행동과 고른 대답은 한 번만 전달하고 비웁니다.
+    ///
+    /// 120Hz 화면에서는 스텝이 없는 프레임도 있으므로, 여기서 꺼내 갈 때까지 들고 있어야 합니다.
     pub fn step(&mut self) -> Input {
         let any =
             |keys: &[KeyCode]| f32::from(u8::from(keys.iter().any(|k| self.held.contains(k))));
@@ -175,7 +184,7 @@ impl Controls {
             direction: [x, z].into(),
             run,
             action: std::mem::take(&mut self.action),
-            pick: None,
+            pick: self.pick.take(),
         }
     }
 }
@@ -214,6 +223,15 @@ mod tests {
         controls.gamepad(Pad::default());
         controls.held.insert(KeyCode::KeyD);
         assert_eq!(controls.step().direction.x, 1.0);
+    }
+
+    #[test]
+    fn a_pressed_answer_waits_for_the_next_step() {
+        let mut controls = Controls::default();
+        controls.press_answer(1);
+        controls.gamepad(Pad::default());
+        assert_eq!(controls.step().pick, Some(1));
+        assert_eq!(controls.step().pick, None);
     }
 
     #[test]
