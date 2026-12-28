@@ -9,6 +9,7 @@
 
 mod controls;
 mod files;
+mod gamepad;
 mod quality;
 
 use std::sync::Arc;
@@ -27,6 +28,7 @@ pub use dotorama_engine as engine;
 pub use dotorama_engine::Game;
 
 use controls::Controls;
+use gamepad::Gamepad;
 use quality::Quality;
 
 /// 파일이 바뀌었는지 확인하는 간격
@@ -81,6 +83,7 @@ impl App {
             stage,
             clock: Clock::default(),
             controls: Controls::default(),
+            gamepad: Gamepad::default(),
             meter: Meter::default(),
             last: Instant::now(),
             checked: Instant::now(),
@@ -107,6 +110,7 @@ struct Runner {
     stage: Stage,
     clock: Clock,
     controls: Controls,
+    gamepad: Gamepad,
     meter: Meter,
     last: Instant,
     checked: Instant,
@@ -191,6 +195,7 @@ impl Runner {
         self.last = now;
         self.meter.tick(elapsed);
         self.reload_if_changed(now);
+        self.controls.gamepad(self.gamepad.poll());
 
         for _ in 0..self.clock.advance(elapsed) {
             let mut input = self.controls.step();

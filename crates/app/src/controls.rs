@@ -5,6 +5,8 @@ use dotorama_engine::sim::Input;
 use winit::event::{ElementState, TouchPhase, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 
+use crate::gamepad::Pad;
+
 /// 손가락을 이만큼(포인트) 끌면 최고 속도로 걷습니다.
 const STICK: f32 = 44.0;
 /// 이보다 더 끌면 달립니다.
@@ -12,13 +14,16 @@ const RUN_AT: f32 = 1.9;
 /// 이보다 짧고 거의 움직이지 않은 터치는 행동 버튼입니다.
 const TAP: Duration = Duration::from_millis(250);
 
-/// 키보드와 터치를 [`Input`]으로 바꿉니다.
+/// 키보드, 터치, 게임패드를 [`Input`]으로 바꿉니다.
 ///
 /// 터치는 화면 아무 곳이나 누르고 끌면 그 자리가 조이스틱이 됩니다.
 #[derive(Default)]
 pub struct Controls {
     held: BTreeSet<KeyCode>,
     stick: Option<Stick>,
+    pad: Pad,
+    /// 다른 창을 쓰는 중. 게임패드는 창과 상관없이 신호가 오므로 직접 걸러야 합니다.
+    away: bool,
     action: bool,
     fingers: u32,
     /// 성능 표시를 켰는지. F3 또는 세 손가락 터치로 바꿉니다.
@@ -52,8 +57,10 @@ impl Controls {
                     }
                 }
             }
+            WindowEvent::Focused(true) => self.away = false,
             // 창을 벗어난 사이에 뗀 키는 알 수 없으므로 모두 놓은 것으로 봅니다.
             WindowEvent::Focused(false) => {
+                self.away = true;
                 self.held.clear();
                 self.stick = None;
                 self.fingers = 0;
@@ -64,6 +71,12 @@ impl Controls {
             }
             _ => {}
         }
+    }
+
+    pub fn gamepad(&mut self, pad: Pad) {
+        let pad = if self.away { Pad::default() } else { pad };
+        self.action |= pad.action;
+        self.pad = pad;
     }
 
     fn touch(&mut self, phase: TouchPhase, finger: u64, at: [f32; 2]) {
@@ -116,6 +129,10 @@ impl Controls {
                 run = length > RUN_AT;
             }
         }
+        if self.pad.direction != [0.0, 0.0] {
+            [x, z] = self.pad.direction;
+        }
+        run |= self.pad.run;
         Input { direction: [x, z].into(), run, action: std::mem::take(&mut self.action) }
     }
 }
@@ -136,6 +153,19 @@ mod tests {
         assert!(controls.step().run);
         controls.touch(TouchPhase::Ended, 1, [0.0, 0.0]);
         assert_eq!(controls.step(), Input::default());
+    }
+
+    #[test]
+    fn gamepad_joins_the_keyboard() {
+        let mut controls = Controls::default();
+        controls.gamepad(Pad { direction: [0.5, 0.0], run: true, action: true });
+        controls.gamepad(Pad { direction: [0.5, 0.0], run: true, action: false });
+        let input = controls.step();
+        assert_eq!((input.direction.x, input.run, input.action), (0.5, true, true));
+        assert!(!controls.step().action, "한 번만");
+        controls.gamepad(Pad::default());
+        controls.held.insert(KeyCode::KeyD);
+        assert_eq!(controls.step().direction.x, 1.0);
     }
 
     #[test]

@@ -16,3 +16,6 @@ env_logger.workspace = true
 log.workspace = true
 pollster.workspace = true
 winit.workspace = true
+
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+gilrs = "0.11.2"

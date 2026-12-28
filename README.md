@@ -17,7 +17,7 @@
 ## 빠른 시작
 
 ```bash
-# 데모 게임 실행 (방향키 또는 WASD로 이동, Shift로 달리기)
+# 데모 게임 실행
 cargo run --release -p lantern
 
 # 미리보기 앱
@@ -27,7 +27,19 @@ cargo run --release -p dotorama-studio -- games/lantern/assets
 cargo run --release -p dotorama-mcp -- shot games/lantern/assets village out.png
 ```
 
-처음 빌드는 몇 분 걸립니다. Linux에서는 Vulkan 드라이버가 필요합니다. 설치 없이 바로 써 보려면 [Actions](https://github.com/beartang2/dotorama/actions)의 최근 실행에서 `dotorama-mac` 같은 묶음을 받으세요.
+처음 빌드는 몇 분 걸립니다. Linux에서는 Vulkan 드라이버와 `libasound2-dev`, `libudev-dev`가 필요합니다. 설치 없이 바로 써 보려면 [Actions](https://github.com/beartang2/dotorama/actions)의 최근 실행에서 `dotorama-mac` 같은 묶음을 받으세요.
+
+### 데모 게임 조작
+
+| | 키보드 | 게임패드 | 터치 |
+|---|---|---|---|
+| 이동 | 방향키, WASD | 왼쪽 스틱, 십자키 | 아무 곳이나 누르고 끌기 |
+| 달리기 | Shift | X, B, 오른쪽 트리거 | 더 멀리 끌기 |
+| 말 걸기, 등불 | 스페이스, 엔터, E | A | 짧게 누르기 |
+| 성능 표시 | F3 | | 세 손가락 |
+| 소리 끄기 | M | | |
+
+게임패드 버튼 이름은 Xbox 기준입니다. 아이폰에서는 아직 게임패드를 쓸 수 없습니다.
 
 ## Claude 연결
 
