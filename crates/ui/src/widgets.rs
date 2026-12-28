@@ -39,8 +39,11 @@ pub fn dialogue(canvas: &mut Canvas, speech: &Speech<'_>) {
     frame(canvas, [x, y, x + width, y + height]);
     if !speech.name.is_empty() {
         let tag = font.width(speech.name) + 14;
-        frame(canvas, [x + 8, y - 13, x + 8 + tag, y + 6]);
-        canvas.shadowed([x + 15, y - 10], speech.name, NAME, SHADE);
+        let plate = [x + 8, y - 13, x + 8 + tag, y + 6];
+        // 한 겹 더 깔아 뒤에 있는 대화창 테두리가 비치지 않게 합니다.
+        canvas.rect(plate, PANEL);
+        frame(canvas, plate);
+        canvas.shadowed([x + 15, y - 12], speech.name, NAME, SHADE);
     }
 
     for (row, line) in lines.iter().enumerate() {
