@@ -18,6 +18,16 @@ sudo apt install libasound2-dev libudev-dev
 
 묶음에는 글꼴 라이선스(`licenses/`)가 함께 들어갑니다. 나눠 줄 때 지우지 마세요.
 
+## 저장 파일 위치
+
+| 운영체제 | 위치 |
+|---|---|
+| Mac, iPhone | `Library/Application Support/dotorama-lantern-village/save.json` |
+| Windows | `%APPDATA%\dotorama-lantern-village\save.json` |
+| Linux | `~/.local/share/dotorama-lantern-village/save.json` |
+
+폴더 이름은 게임의 `.saves("이름")`에서 정합니다. 읽지 못한 저장 파일은 지우지 않고 `save.broken.json`으로 옮긴 뒤 처음부터 시작합니다.
+
 ## 맥에서 처음 열 때
 
 Apple 개발자 인증서로 서명하지 않아서 처음에는 막힙니다. 한 번 열어 본 뒤 **시스템 설정 → 개인정보 보호 및 보안**에서 "그래도 열기"를 누르거나, 터미널에서 아래를 실행하세요.

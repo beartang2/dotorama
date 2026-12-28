@@ -274,6 +274,16 @@ impl Workbench {
         Ok(diff(&before, &after).iter().map(ToString::to_string).collect())
     }
 
+    /// 새 씬을 만듭니다. 있는 씬을 실수로 덮어쓰지 않습니다.
+    pub fn create(&self, name: &str, scene: &Scene) -> Result<()> {
+        ensure!(good_file_name(name), "씬 이름은 영문, 숫자, 밑줄만 쓸 수 있습니다");
+        ensure!(
+            !self.project.scene_path(name)?.exists(),
+            "`{name}` 씬이 이미 있습니다. scene_edit으로 고치세요"
+        );
+        self.project.save_scene(name, scene)
+    }
+
     pub fn screenshot(&mut self, request: &ShotRequest) -> Result<Image> {
         let mut stage = Stage::load(&self.project, &request.scene)?;
         for _ in 0..steps(request.seconds.unwrap_or(0.5))? {
@@ -376,10 +386,7 @@ impl Workbench {
     /// 글자로 적은 도트 그림을 PNG와 시트 JSON으로 저장합니다.
     pub fn write_sprite(&self, request: &SpriteWrite) -> Result<String> {
         let name = &request.name;
-        ensure!(
-            !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'),
-            "이름은 영문, 숫자, 밑줄만 쓸 수 있습니다"
-        );
+        ensure!(good_file_name(name), "이름은 영문, 숫자, 밑줄만 쓸 수 있습니다");
         let sheet_path = format!("sprites/{name}.json");
         let path = self.project.path(&sheet_path)?;
         ensure!(
@@ -409,6 +416,10 @@ impl Workbench {
         Sheet::load(&path)?;
         Ok(sheet_path)
     }
+}
+
+fn good_file_name(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 fn steps(seconds: f32) -> Result<u32> {
@@ -519,12 +530,23 @@ mod tests {
         let report = play(
             "house",
             json!({}),
-            "up:1.1,right:0.2,act:0.1,act:0.1,act:0.1,act:0.1,act:0.1,act:0.1,act:0.1",
+            "up:1.1,right:0.2,act:0.1,act:0.1,act:0.1,act:0.5,act:0.1,act:0.1,act:0.1",
         );
         assert_eq!(report.memory.get("cat_found"), Some(&1), "{report:?}");
 
         let report = play("house", json!({}), "down:0.2,stay:0.2,down:0.8,stay:1.0");
         assert_eq!(report.scene, "village", "{report:?}");
+    }
+
+    #[test]
+    fn a_new_scene_never_overwrites_an_old_one() {
+        let (_dir, bench) = bench();
+        let mut room = bench.read_scene("house").unwrap();
+        assert!(bench.create("village", &room).unwrap_err().to_string().contains("이미"));
+        assert!(bench.create("../room", &room).is_err());
+        room.entities.retain(|e| e.door.is_none());
+        bench.create("room", &room).unwrap();
+        assert_eq!(bench.read_scene("room").unwrap(), room);
     }
 
     #[test]

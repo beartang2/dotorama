@@ -257,6 +257,7 @@ fn ask(world: &mut World, scene: &Scene) {
     press(world, scene);
     press(world, scene);
     assert!(world.dialogue().unwrap().choosing().is_some());
+    run(world, scene, Vec2::ZERO, 0.4);
 }
 
 #[test]
@@ -284,6 +285,8 @@ fn one_tilt_moves_one_answer_and_later_asks_again() {
     let down = Input { direction: Vec2::Y, ..Default::default() };
     world.step(&scene, Input { action: true, ..down });
     world.step(&scene, Input { action: true, ..down });
+    world.step(&scene, Input { action: true, ..down });
+    assert_eq!(world.dialogue().unwrap().text(), "도와줄래?", "나오자마자 누른 것은 무시");
     run(&mut world, &scene, Vec2::Y, 0.2);
     assert_eq!(cursor(&world), 0);
     run(&mut world, &scene, Vec2::ZERO, 0.1);

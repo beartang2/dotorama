@@ -13,6 +13,9 @@ const PACE: f32 = 28.0;
 const PAUSE: f32 = 7.0;
 /// 대답을 옮기는 데 필요한 스틱 기울기
 const TILT: f32 = 0.5;
+/// 대답이 나온 직후 이 시간(초) 동안은 행동 버튼을 무시합니다.
+/// 대사를 빨리 넘기던 손이 첫 대답을 골라 버리지 않게 합니다.
+const CALM: f32 = 0.25;
 
 /// 지금 열려 있는 대화
 #[derive(Clone, Debug, PartialEq)]
@@ -27,6 +30,8 @@ pub struct Dialogue {
     /// 마지막 대사 뒤에 고를 대답. 고르고 나면 비웁니다.
     choices: Vec<Choice>,
     cursor: usize,
+    /// 대답이 화면에 나온 뒤 흐른 시간(초)
+    offered: f32,
     /// 스틱을 기울인 채인지. 한 번 기울일 때 한 칸만 옮깁니다.
     tilted: bool,
     /// 끝나면 기억할 값
@@ -161,7 +166,12 @@ impl World {
             if dialogue.choosing().is_some() && dialogue.aim(input.direction.y) {
                 self.events.push(Event::Cursor);
             }
-            if (input.action || picked) && !dialogue.press() {
+            let choosing = dialogue.choosing().is_some();
+            let action = input.action && (!choosing || dialogue.offered > CALM);
+            if choosing {
+                dialogue.offered += STEP;
+            }
+            if (action || picked) && !dialogue.press() {
                 self.finish_talk(scene);
             } else if dialogue.reveal() {
                 self.events.push(Event::Letter { speaker: dialogue.speaker });
@@ -197,6 +207,7 @@ impl World {
             wait: 1.0,
             choices,
             cursor: 0,
+            offered: 0.0,
             // 걸어오면서 말을 걸었을 때 누르고 있던 방향으로 대답이 옮겨 가지 않게 합니다.
             tilted: true,
             set,

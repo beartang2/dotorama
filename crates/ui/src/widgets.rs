@@ -104,11 +104,12 @@ pub fn menu(canvas: &mut Canvas, menu: &Menu<'_>) -> Vec<[i32; 4]> {
 
 /// 오른쪽 위 메뉴 단추. 터치하는 기기에서만 보입니다.
 pub fn menu_button(canvas: &mut Canvas) -> [i32; 4] {
-    let x = canvas.size()[0] - 34;
-    let area = [x, 8, x + 24, 30];
+    // 아이폰의 둥근 모서리와 노치에 가려지지 않게 안쪽으로 들입니다.
+    let x = canvas.size()[0] - 84;
+    let area = [x, 12, x + 24, 34];
     frame(canvas, area);
     for bar in 0..3 {
-        canvas.rect([x + 6, 13 + bar * 5, x + 18, 15 + bar * 5], PAPER);
+        canvas.rect([x + 6, 17 + bar * 5, x + 18, 19 + bar * 5], PAPER);
     }
     area
 }

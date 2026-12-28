@@ -77,6 +77,7 @@ fn claude_can_list_and_call_tools() {
         "overview",
         "scene_read",
         "scene_edit",
+        "scene_create",
         "scene_schema",
         "screenshot",
         "play",

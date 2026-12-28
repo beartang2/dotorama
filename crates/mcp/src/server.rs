@@ -47,6 +47,14 @@ struct EditRequest {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+struct CreateRequest {
+    /// 새 씬 이름. 영문 소문자, 숫자, 밑줄
+    name: String,
+    /// 씬 전체. 비슷한 씬을 scene_read로 읽어 고쳐 쓰면 쉽습니다.
+    scene: Scene,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
 struct SpriteRead {
     /// 예: sprites/hero.json
     sheet: String,
@@ -131,6 +139,18 @@ impl Server {
         .await
     }
 
+    #[tool(
+        description = "새 씬 파일을 만듭니다. 이미 있는 씬은 scene_edit으로 고치세요. 두 씬을 문으로 이으려면 \
+                          새 씬을 문 없이 만들고, 원래 씬에 문을 단 뒤, 새 씬에 돌아오는 문을 답니다."
+    )]
+    async fn scene_create(&self, Parameters(request): Parameters<CreateRequest>) -> CallToolResult {
+        self.work(move |bench| {
+            bench.create(&request.name, &request.scene)?;
+            Ok(vec![text(format!("`{}` 씬을 만들었습니다.", request.name))])
+        })
+        .await
+    }
+
     #[tool(description = "씬 파일의 JSON 스키마. 어떤 필드가 있는지 정확히 알아야 할 때 씁니다.")]
     async fn scene_schema(&self) -> CallToolResult {
         self.work(|_| Ok(vec![json(&Scene::schema())?])).await
@@ -144,7 +164,8 @@ impl Server {
 
     #[tool(
         description = "씬을 처음부터 실행하며 플레이어를 움직이고, 끝난 뒤의 위치를 알려 줍니다. \
-                          충돌, 계단, 순찰, 대화를 확인할 때 씁니다. 나온 대사도 함께 알려 줍니다. 같은 입력이면 결과도 같습니다."
+                          충돌, 계단, 순찰, 대화, 문을 확인할 때 씁니다. 나온 대사와 고를 수 있던 대답, 기억한 값도 알려 줍니다. \
+                          같은 입력이면 결과도 같습니다."
     )]
     async fn play(&self, Parameters(request): Parameters<PlayRequest>) -> CallToolResult {
         self.work(move |bench| {

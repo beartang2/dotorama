@@ -166,9 +166,10 @@ fn lines(ui: &mut Ui, title: &str, lines: &mut Vec<String>, least: usize) {
     ui.weak(title);
     let mut remove = None;
     let removable = lines.len() > least;
+    // 줄마다 다시 재면 단추가 넘친 만큼 패널이 점점 넓어집니다.
+    let width = ui.available_width() - 46.0;
     for (i, line) in lines.iter_mut().enumerate() {
         ui.horizontal(|ui| {
-            let width = ui.available_width() - 30.0;
             ui.add(TextEdit::multiline(line).desired_rows(1).desired_width(width));
             if ui.add_enabled(removable, egui::Button::new("×").small()).clicked() {
                 remove = Some(i);

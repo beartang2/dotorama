@@ -22,10 +22,11 @@ cargo run -p dotorama-mcp -- play games/lantern/assets village right:2,up:1,act:
 - wgpu는 egui와 같은 버전이어야 합니다.
 - 소리는 들어 볼 수 없습니다. 언제 무엇이 나는지는 `Stage::mix` 테스트로 확인하고, 어울림은 사용자에게 들어 봐 달라고 하세요.
 - 되돌리기는 `Session::save`를 거친 변경만 기록합니다. Studio에서 파일을 직접 쓰지 마세요.
+- 씬을 옮기거나 저장해도 남아야 하는 것은 `World::memory`에 적고 `Game::enter`에서 다시 입힙니다. 월드 상태를 저장 파일에 직접 넣지 마세요.
 - 화면에 영향을 주는 변경은 `shot`으로 찍어 눈으로 확인한 뒤 끝냅니다. 밝을 때와 어두울 때를 모두 보세요.
 - 주석과 문서는 한국어로, "무엇"보다 "왜"를 적습니다.
 
 ## 씬을 고칠 때
 
 `dotorama` MCP 도구가 있으면 파일을 직접 고치지 말고 `scene_edit`을 쓰세요. 저장 전에 검증합니다.
-순서: `overview` → `scene_edit` → `screenshot`(sharp로 배치 확인) → `play`(충돌과 이동 확인).
+새 씬은 `scene_create`로 만듭니다. 순서: `overview` → `scene_edit` → `screenshot`(sharp로 배치 확인) → `play`(충돌과 이동 확인).
