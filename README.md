@@ -4,7 +4,7 @@
 
 ![데모 게임 등불 마을](docs/images/village.jpg)
 
-> 상태: v0.1. 데모 게임이 Windows(DX12), Mac(Metal), Linux(Vulkan), iOS 시뮬레이터에서 빌드되고 실행되는 것을 CI로 확인합니다.
+> 상태: v0.2. 데모 게임이 Windows(DX12), Mac(Metal), Linux(Vulkan), iOS 시뮬레이터에서 빌드되고 실행되는 것을 CI로 확인합니다.
 
 ## 구성
 
@@ -43,7 +43,7 @@ cargo run --release -p dotorama-mcp -- shot games/lantern/assets village out.png
 
 ## Claude 연결
 
-![Studio를 켜 둔 채 Claude가 씬을 고친 뒤](docs/images/studio.jpg)
+![Studio에서 붓으로 언덕과 연못을 만든 모습](docs/images/studio.jpg)
 
 저장소를 Claude Code로 열면 `.mcp.json` 덕분에 `dotorama` 도구가 자동으로 잡힙니다. 자세한 사용법은 [docs/CLAUDE_WORKFLOW.md](docs/CLAUDE_WORKFLOW.md)에 있습니다.
 

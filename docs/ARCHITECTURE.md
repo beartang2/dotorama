@@ -138,7 +138,7 @@ MCP 서버와 Studio는 서로 직접 통신하지 않습니다. 파일만 보�
 
 | 바꾸고 싶은 것 | 고칠 곳 | 다른 곳에 미치는 영향 |
 |---|---|---|
-| 간접광을 HRC로 교체 | `render/src/shaders/indirect.wgsl` | 없음 |
+| 간접광 계산 (실내나 동굴용) | `render/src/shaders/indirect.wgsl` | 없음 |
 | 대화창 모양 | `ui/src/widgets.rs` | 없음 |
 | 새 엔티티 기능 | `scene`에 필드 → `sim`에 규칙 | 렌더러는 그대로 |
 | wgpu 버전 올리기 | `render`와 창을 만드는 `app`, `studio` | `scene`, `sim`, `assets`는 그대로 |

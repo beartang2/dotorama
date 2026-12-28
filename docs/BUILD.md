@@ -31,7 +31,7 @@ xattr -dr com.apple.quarantine "/Applications/Dotorama Studio.app"
 - **내 아이폰에서 시험:** 무료 Apple 계정으로 가능합니다. 설치한 앱은 7일 뒤 만료됩니다. 맥에 Xcode가 필요합니다.
 - **다른 사람에게 배포:** Apple Developer Program(연 99달러)에 등록해 TestFlight나 App Store로 냅니다.
 
-CI가 만드는 아이폰용 앱은 서명되어 있지 않아 그대로는 설치되지 않습니다. 서명 자동화는 로드맵 v0.2에 있습니다.
+CI가 만드는 아이폰용 앱은 서명되어 있지 않아 그대로는 설치되지 않습니다. 서명 자동화는 [로드맵](ROADMAP.md)에 있습니다.
 
 ## 새 게임 만들기
 

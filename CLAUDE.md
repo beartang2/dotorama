@@ -10,7 +10,7 @@ cargo clippy --workspace --all-targets       # 경고 0개를 유지
 cargo fmt --all
 cargo xtask arch                             # 의존 방향 검사 + 구조 그림 갱신
 cargo run -p dotorama-mcp -- shot games/lantern/assets village out/shot.png --sharp
-cargo run -p dotorama-mcp -- play games/lantern/assets village right:2,up:1
+cargo run -p dotorama-mcp -- play games/lantern/assets village right:2,up:1,act:3 out/talk.png
 ```
 
 ## 지켜야 할 것
@@ -20,6 +20,8 @@ cargo run -p dotorama-mcp -- play games/lantern/assets village right:2,up:1
 - 씬 형식에 필드를 추가하면 `validate.rs`의 검사와 테스트도 함께 추가합니다. 오류 문구는 어디를 어떻게 고칠지 알려 줘야 합니다.
 - `uniforms.rs`와 `common.wgsl`, `post.wgsl`의 구조체는 필드 순서까지 같아야 합니다.
 - wgpu는 egui와 같은 버전이어야 합니다.
+- 소리는 들어 볼 수 없습니다. 언제 무엇이 나는지는 `Stage::mix` 테스트로 확인하고, 어울림은 사용자에게 들어 봐 달라고 하세요.
+- 되돌리기는 `Session::save`를 거친 변경만 기록합니다. Studio에서 파일을 직접 쓰지 마세요.
 - 화면에 영향을 주는 변경은 `shot`으로 찍어 눈으로 확인한 뒤 끝냅니다. 밝을 때와 어두울 때를 모두 보세요.
 - 주석과 문서는 한국어로, "무엇"보다 "왜"를 적습니다.
 

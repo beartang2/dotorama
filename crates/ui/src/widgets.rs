@@ -1,7 +1,8 @@
 use crate::canvas::{Canvas, Rgba};
 use crate::font::Font;
 
-const PANEL: Rgba = Rgba::hex(0x1a1a30, 0.92);
+// 밝은 낮에도 배경이 글자를 방해하지 않을 만큼 진하게 둡니다.
+const PANEL: Rgba = Rgba::hex(0x1a1a30, 0.96);
 const EDGE: Rgba = Rgba::hex(0xc9a56a, 1.0);
 const EDGE_DARK: Rgba = Rgba::hex(0x6b4a3a, 1.0);
 const PAPER: Rgba = Rgba::hex(0xf6ead2, 1.0);
