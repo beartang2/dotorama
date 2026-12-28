@@ -48,6 +48,7 @@ struct Open {
     screen: Screen,
     egui: egui_winit::State,
     painter: egui_wgpu::Renderer,
+    last: std::time::Instant,
 }
 
 impl Open {
@@ -71,11 +72,14 @@ impl Open {
             Some(gpu.device.limits().max_texture_dimension_2d as usize),
         );
         let painter = egui_wgpu::Renderer::new(&gpu.device, screen.format(), Default::default());
-        Ok(Self { window, gpu, screen, egui, painter })
+        Ok(Self { window, gpu, screen, egui, painter, last: std::time::Instant::now() })
     }
 
     /// 화면 구성 → 씬 그리기 → 앱 화면 그리기. 다음에 다시 그릴 때까지 기다려도 되는 시간을 돌려줍니다.
     fn frame(&mut self, ui: &mut Ui) -> Duration {
+        let now = std::time::Instant::now();
+        ui.meter.tick((now - self.last).as_secs_f32());
+        self.last = now;
         let input = self.egui.take_egui_input(&self.window);
         let context = self.egui.egui_ctx().clone();
         let mut output = context.run_ui(input, |root| ui.show(root));

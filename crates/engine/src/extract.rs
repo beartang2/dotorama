@@ -22,6 +22,8 @@ pub struct Shot {
     pub pitch: Option<f32>,
     /// 피사계 심도를 끄고 전체를 선명하게
     pub sharp: bool,
+    /// 대화창과 말풍선을 숨김
+    pub no_ui: bool,
 }
 
 pub fn frame(stage: &Stage, alpha: f32, aspect: f32, shot: &Shot) -> FrameInput {

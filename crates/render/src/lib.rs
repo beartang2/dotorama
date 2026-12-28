@@ -21,7 +21,8 @@ pub use screen::{Screen, ScreenFrame};
 
 pub use wgpu;
 
-use passes::{post::PostPass, scene::ScenePass, shadow::ShadowPass};
+pub use passes::overlay::{Overlay, OverlayQuad};
+use passes::{overlay::OverlayPass, post::PostPass, scene::ScenePass, shadow::ShadowPass};
 use resources::{Dynamic, SheetGpu, WorldGpu};
 use targets::Targets;
 
@@ -35,6 +36,7 @@ pub struct Renderer {
     shadow: ShadowPass,
     scene: ScenePass,
     post: PostPass,
+    overlay: OverlayPass,
     world: Option<WorldGpu>,
     sheets: Vec<SheetGpu>,
     targets: Option<Targets>,
@@ -50,6 +52,7 @@ impl Renderer {
         let scene = ScenePass::new(gpu, &shadow);
         Self {
             post: PostPass::new(gpu, output),
+            overlay: OverlayPass::new(gpu, output),
             shadow,
             scene,
             world: None,
@@ -78,7 +81,13 @@ impl Renderer {
     }
 
     /// 한 프레임을 `output`에 그립니다. `size`는 내부 해상도이고 `output`과 달라도 됩니다.
-    pub fn render(&mut self, frame: &FrameInput, output: &wgpu::TextureView, size: [u32; 2]) {
+    pub fn render(
+        &mut self,
+        frame: &FrameInput,
+        overlay: &Overlay<'_>,
+        output: &wgpu::TextureView,
+        size: [u32; 2],
+    ) {
         let size = size.map(|v| v.max(1));
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
             self.targets = Some(Targets::new(&self.gpu, &self.post, size));
@@ -89,6 +98,7 @@ impl Renderer {
         self.scene.upload(&self.gpu, &prepared);
         self.shadow.upload(&self.gpu, &prepared);
         self.post.upload(&self.gpu, frame, size, self.output);
+        self.overlay.upload(&self.gpu, overlay);
         self.sprites.write(&self.gpu, &prepared.sprites);
         self.particles.write(&self.gpu, &prepared.particles);
 
@@ -108,11 +118,17 @@ impl Renderer {
             &self.particles,
         );
         self.post.record(&mut encoder, targets, output);
+        self.overlay.record(&mut encoder, output);
         self.gpu.queue.submit([encoder.finish()]);
     }
 
     /// 창 없이 그려서 RGBA 픽셀로 돌려줍니다. 스크린샷과 자동 검사에 씁니다.
-    pub fn capture(&mut self, frame: &FrameInput, size: [u32; 2]) -> Vec<u8> {
+    pub fn capture(
+        &mut self,
+        frame: &FrameInput,
+        overlay: &Overlay<'_>,
+        size: [u32; 2],
+    ) -> Vec<u8> {
         let size = size.map(|v| v.max(1));
         let texture = self.gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("capture"),
@@ -124,7 +140,7 @@ impl Renderer {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        self.render(frame, &texture.create_view(&Default::default()), size);
+        self.render(frame, overlay, &texture.create_view(&Default::default()), size);
         self.gpu.read_rgba(&texture)
     }
 }

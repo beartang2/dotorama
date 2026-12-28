@@ -146,3 +146,96 @@ fn camera_settles_on_its_target() {
     run(&mut world, &scene, Vec2::ZERO, 2.0);
     assert!(world.camera.focus(1.0).distance(pos(&world, "hero")) < 0.01);
 }
+
+/// 주인공 바로 오른쪽에 대사가 있는 소녀
+fn talk_scene() -> Scene {
+    let girl = r#"{"id": "girl", "pos": [2.3, 1.5], "body": {"radius": 0.3},
+        "mover": {"kind": "wander", "range": 3.0},
+        "talk": {"name": "소녀", "lines": ["안녕!", "좋은 밤이야."], "again": ["또 왔네."]}}"#;
+    scene(&format!("{HERO}, {girl}"))
+}
+
+fn press(world: &mut World, scene: &Scene) {
+    world.step(scene, Input { action: true, ..Default::default() });
+}
+
+#[test]
+fn talking_shows_letters_one_by_one_then_moves_on() {
+    let scene = talk_scene();
+    let mut world = world(&scene);
+    assert_eq!(world.talk_target(&scene), Some(1));
+    press(&mut world, &scene);
+    assert_eq!(world.events(), [Event::TalkStart]);
+    let dialogue = world.dialogue().unwrap();
+    assert_eq!((dialogue.text(), dialogue.shown()), ("안녕!", 0));
+
+    run(&mut world, &scene, Vec2::ZERO, 0.06);
+    assert_eq!(world.dialogue().unwrap().shown(), 1, "한 글자씩");
+    press(&mut world, &scene);
+    assert!(world.dialogue().unwrap().finished(), "누르면 끝까지 나옴");
+    press(&mut world, &scene);
+    assert_eq!(world.dialogue().unwrap().text(), "좋은 밤이야.");
+    press(&mut world, &scene);
+    press(&mut world, &scene);
+    assert_eq!(world.dialogue(), None);
+}
+
+#[test]
+fn second_talk_uses_the_other_lines() {
+    let scene = talk_scene();
+    let mut world = world(&scene);
+    for _ in 0..5 {
+        press(&mut world, &scene);
+    }
+    assert_eq!(world.dialogue(), None);
+    press(&mut world, &scene);
+    assert_eq!(world.dialogue().unwrap().text(), "또 왔네.");
+}
+
+#[test]
+fn both_stand_still_and_face_each_other_while_talking() {
+    let scene = talk_scene();
+    let mut world = world(&scene);
+    press(&mut world, &scene);
+    run(&mut world, &scene, Vec2::NEG_X, 0.3);
+    let before = (pos(&world, "hero"), pos(&world, "girl"));
+    run(&mut world, &scene, Vec2::NEG_X, 3.0);
+    let after = (pos(&world, "hero"), pos(&world, "girl"));
+    assert!(before.0.distance(after.0) < 0.01 && before.1.distance(after.1) < 0.01);
+    let facing: Vec<_> = world.actors().iter().map(|a| a.facing).collect();
+    assert_eq!(facing, ["left", "right"], "소녀는 왼쪽, 주인공은 오른쪽을 봄");
+}
+
+#[test]
+fn nobody_nearby_means_no_talk() {
+    let mut scene = talk_scene();
+    scene.entities[1].pos = [7.0, 0.5];
+    let mut world = world(&scene);
+    press(&mut world, &scene);
+    assert_eq!(world.dialogue(), None);
+}
+
+#[test]
+fn footsteps_follow_the_walk_cycle() {
+    let scene = scene(&HERO.replace("[1.5, 1.5]", "[0.5, 0.5]"));
+    let mut world = world(&scene);
+    let mut steps = 0;
+    for _ in 0..120 {
+        world.step(&scene, Input { direction: Vec2::X, ..Default::default() });
+        steps += world.events().len();
+    }
+    assert!((6..=9).contains(&steps), "2초 동안 약 8걸음: {steps}");
+}
+
+#[test]
+fn editing_another_entity_does_not_close_the_dialogue() {
+    let old = talk_scene();
+    let mut world = world(&old);
+    press(&mut world, &old);
+    let mut new = old.clone();
+    new.environment.fog.density = 0.0;
+    let kept = world.reload(&old, &new, |t| t == "water");
+    assert_eq!(kept.dialogue().unwrap().text(), "안녕!");
+    new.entities[1].talk.as_mut().unwrap().lines = vec!["바뀐 대사".into()];
+    assert_eq!(world.reload(&old, &new, |t| t == "water").dialogue(), None);
+}

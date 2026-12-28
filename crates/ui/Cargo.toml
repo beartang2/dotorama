@@ -1,0 +1,12 @@
+[package]
+name = "dotorama-ui"
+description = "도트 글꼴과 화면 위 글자, 대화창 배치"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

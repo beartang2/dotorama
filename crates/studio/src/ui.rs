@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use dotorama_engine::Shot;
 use dotorama_engine::render::Gpu;
 use dotorama_engine::scene::{Entity, Environment};
 use dotorama_engine::sim::Input;
+use dotorama_engine::{Meter, Shot};
 use egui::{Align, CentralPanel, Key, Layout, Panel, RichText, ScrollArea, Sense};
 
 use crate::session::Session;
@@ -21,6 +21,7 @@ pub struct Ui {
     selected: Option<String>,
     filter: String,
     draft: Option<Draft>,
+    pub meter: Meter,
 }
 
 /// 드래그하는 동안의 값. 마우스를 놓으면 파일에 저장합니다.
@@ -40,6 +41,7 @@ impl Ui {
             selected: None,
             filter: String::new(),
             draft: None,
+            meter: Meter::default(),
         };
         if let Some(path) = project {
             ui.open(path);
@@ -143,7 +145,15 @@ impl Ui {
                 }
                 ui.checkbox(&mut self.shot.sharp, "전체 선명하게");
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let hint = "방향키: 주인공 이동   휠: 확대   오른쪽 끌기: 둘러보기";
+                    let hint =
+                        "방향키: 이동   스페이스: 말 걸기   휠: 확대   오른쪽 끌기: 둘러보기";
+                    // 멈춰 있을 때는 일부러 드물게 그리므로 숫자가 성능을 뜻하지 않습니다.
+                    if session.playing {
+                        let (fps, worst) = self.meter.read();
+                        ui.monospace(format!("{fps:.0} FPS"))
+                            .on_hover_text(format!("최근 2초 동안 가장 느린 프레임 {worst:.1}ms"));
+                        ui.separator();
+                    }
                     ui.label(RichText::new(hint).color(theme::DIM).small());
                 });
             });

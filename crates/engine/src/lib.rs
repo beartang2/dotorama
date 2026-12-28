@@ -4,6 +4,8 @@
 
 mod clock;
 mod extract;
+mod meter;
+mod overlay;
 mod project;
 mod stage;
 mod terrain_mesh;
@@ -11,11 +13,13 @@ mod view;
 
 pub use clock::Clock;
 pub use extract::Shot;
+pub use meter::Meter;
 pub use project::{Assets, Project};
 pub use stage::{Game, Stage};
-pub use view::View;
+pub use view::{Target, View};
 
 pub use dotorama_assets as assets;
 pub use dotorama_render as render;
 pub use dotorama_scene as scene;
 pub use dotorama_sim as sim;
+pub use dotorama_ui as ui;

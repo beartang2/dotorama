@@ -1,3 +1,4 @@
+pub mod overlay;
 pub mod post;
 pub mod scene;
 pub mod shadow;

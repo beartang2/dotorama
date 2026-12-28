@@ -4,7 +4,7 @@ use dotorama_scene::Mover;
 use glam::Vec2;
 
 use crate::ground::Ground;
-use crate::{Brain, Collider, Facing, Input, Motion, Position, STEP};
+use crate::{Brain, Collider, Event, Facing, Input, Motion, Position, STEP, SceneIndex};
 
 /// 목표 속도에 다가가는 빠르기. 클수록 바로 멈추고 바로 출발합니다.
 const RESPONSE: f32 = 14.0;
@@ -16,11 +16,25 @@ const ARRIVED: f32 = 0.08;
 /// 이 시간(초) 동안 막혀 있으면 목적지를 포기합니다.
 const GIVE_UP: f32 = 0.8;
 
-/// 각자의 `Mover`에 따라 속도와 방향을 정합니다.
-pub fn steer(ecs: &mut hecs::World, input: Input) {
-    for (position, motion) in ecs.query_mut::<(&Position, &mut Motion)>() {
+/// 걷기 애니메이션 시계로 발이 땅에 닿는 간격(초). 4장짜리 걷기를 초당 8장으로 볼 때 두 장마다입니다.
+const STRIDE: f32 = 0.25;
+
+/// 각자의 `Mover`에 따라 속도와 방향을 정합니다. `held`는 대화 중이라 멈춰 있어야 하는 엔티티입니다.
+pub fn steer(
+    ecs: &mut hecs::World,
+    input: Input,
+    held: Option<hecs::Entity>,
+    events: &mut Vec<Event>,
+) {
+    for (entity, index, position, motion) in
+        ecs.query_mut::<(hecs::Entity, &SceneIndex, &Position, &mut Motion)>()
+    {
         let here = Vec2::new(position.now.x, position.now.z);
-        let (wish, base) = motion.brain.wish(here, motion.velocity, input);
+        let (wish, base) = if held == Some(entity) {
+            (Vec2::ZERO, 1.0)
+        } else {
+            motion.brain.wish(here, motion.velocity, input)
+        };
         let blend = 1.0 - (-RESPONSE * STEP).exp();
         motion.velocity = motion.velocity.lerp(wish, blend);
         if wish == Vec2::ZERO && motion.velocity.length() < 0.05 {
@@ -33,7 +47,11 @@ pub fn steer(ecs: &mut hecs::World, input: Input) {
         }
         // 빠르게 걸으면 발도 빨리 움직입니다.
         let pace = if walking { (motion.velocity.length() / base.max(0.1)).max(0.4) } else { 1.0 };
+        let before = motion.clock;
         motion.clock += STEP * pace;
+        if walking && (motion.clock / STRIDE) as u32 != (before / STRIDE) as u32 {
+            events.push(Event::Footstep { entity: index.0, position: position.now });
+        }
         if walking {
             motion.facing = facing(wish, motion.facing);
         }
@@ -41,7 +59,7 @@ pub fn steer(ecs: &mut hecs::World, input: Input) {
 }
 
 /// 대각선에서 방향이 깜빡이지 않도록, 지금 축이 충분히 약해졌을 때만 바꿉니다.
-fn facing(wish: Vec2, current: Facing) -> Facing {
+pub fn facing(wish: Vec2, current: Facing) -> Facing {
     let sideways = matches!(current, Facing::Left | Facing::Right);
     let bias = if sideways { 1.25 } else { 0.8 };
     if wish.x.abs() * bias > wish.y.abs() {

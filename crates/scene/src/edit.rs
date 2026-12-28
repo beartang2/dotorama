@@ -18,6 +18,8 @@ pub enum Edit {
     Environment { set: Map<String, Value> },
     /// 카메라 일부 수정
     Camera { set: Map<String, Value> },
+    /// 음악과 배경 소리 일부 수정. 예: {"music": {"file": "audio/village.ogg", "volume": 0.6}}
+    Audio { set: Map<String, Value> },
     /// 지형 직사각형 칠하기. rect는 [x0, z0, x1, z1]이고 양 끝을 포함합니다.
     Paint {
         rect: [i32; 4],
@@ -75,6 +77,7 @@ impl Scene {
             }
             Edit::Environment { set } => self.environment = merged(&self.environment, set)?,
             Edit::Camera { set } => self.camera = merged(&self.camera, set)?,
+            Edit::Audio { set } => self.audio = merged(&self.audio, set)?,
             Edit::Paint { rect, tile, height } => {
                 let [x0, z0, x1, z1] = *rect;
                 if x0 > x1 || z0 > z1 {

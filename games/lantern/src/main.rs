@@ -23,7 +23,10 @@ struct Lantern {
 
 impl Game for Lantern {
     fn update(&mut self, stage: &mut Stage, input: &mut Input) {
-        if !input.action {
+        // 말을 걸 상대가 있거나 대화 중이면 행동 버튼은 대화에 씁니다.
+        let busy =
+            stage.world.dialogue().is_some() || stage.world.talk_target(&stage.scene).is_some();
+        if !input.action || busy {
             return;
         }
         let Some(hero) = stage.world.position("hero") else { return };

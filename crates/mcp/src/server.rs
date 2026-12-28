@@ -144,7 +144,7 @@ impl Server {
 
     #[tool(
         description = "씬을 처음부터 실행하며 플레이어를 움직이고, 끝난 뒤의 위치를 알려 줍니다. \
-                          충돌, 계단, 순찰을 확인할 때 씁니다. 같은 입력이면 결과도 같습니다."
+                          충돌, 계단, 순찰, 대화를 확인할 때 씁니다. 나온 대사도 함께 알려 줍니다. 같은 입력이면 결과도 같습니다."
     )]
     async fn play(&self, Parameters(request): Parameters<PlayRequest>) -> CallToolResult {
         self.work(move |bench| {

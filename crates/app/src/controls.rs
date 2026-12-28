@@ -20,6 +20,9 @@ pub struct Controls {
     held: BTreeSet<KeyCode>,
     stick: Option<Stick>,
     action: bool,
+    fingers: u32,
+    /// 성능 표시를 켰는지. F3 또는 세 손가락 터치로 바꿉니다.
+    pub stats: bool,
 }
 
 struct Stick {
@@ -38,6 +41,7 @@ impl Controls {
                     ElementState::Pressed => {
                         let action = matches!(key, KeyCode::Space | KeyCode::Enter | KeyCode::KeyE);
                         self.action |= action && !event.repeat;
+                        self.stats ^= key == KeyCode::F3 && !event.repeat;
                         self.held.insert(key);
                     }
                     ElementState::Released => {
@@ -49,6 +53,7 @@ impl Controls {
             WindowEvent::Focused(false) => {
                 self.held.clear();
                 self.stick = None;
+                self.fingers = 0;
             }
             WindowEvent::Touch(touch) => {
                 let at = [touch.location.x as f32 / scale, touch.location.y as f32 / scale];
@@ -59,6 +64,16 @@ impl Controls {
     }
 
     fn touch(&mut self, phase: TouchPhase, finger: u64, at: [f32; 2]) {
+        match phase {
+            TouchPhase::Started => {
+                self.fingers += 1;
+                self.stats ^= self.fingers == 3;
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                self.fingers = self.fingers.saturating_sub(1);
+            }
+            TouchPhase::Moved => {}
+        }
         match phase {
             TouchPhase::Started if self.stick.is_none() => {
                 let since = Instant::now();
@@ -118,6 +133,16 @@ mod tests {
         assert!(controls.step().run);
         controls.touch(TouchPhase::Ended, 1, [0.0, 0.0]);
         assert_eq!(controls.step(), Input::default());
+    }
+
+    #[test]
+    fn three_fingers_toggle_the_stats() {
+        let mut controls = Controls::default();
+        for finger in 0..3 {
+            assert!(!controls.stats);
+            controls.touch(TouchPhase::Started, finger, [0.0, 0.0]);
+        }
+        assert!(controls.stats);
     }
 
     #[test]

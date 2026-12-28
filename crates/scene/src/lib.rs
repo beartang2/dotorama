@@ -35,6 +35,8 @@ pub struct Scene {
     pub environment: Environment,
     #[serde(default)]
     pub camera: Camera,
+    #[serde(default, skip_serializing_if = "Audio::is_empty")]
+    pub audio: Audio,
     #[serde(default)]
     pub entities: Vec<Entity>,
 }
@@ -62,6 +64,10 @@ pub struct Entity {
     pub emitter: Option<Emitter>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mover: Option<Mover>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talk: Option<Talk>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sound: Option<Sound>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -177,6 +183,68 @@ pub enum Mover {
         #[serde(default = "one")]
         speed: f32,
     },
+}
+
+/// 가까이에서 행동 버튼을 누르면 나오는 대화
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Talk {
+    /// 대화창에 나오는 이름. 표지판처럼 이름이 없으면 비워 둡니다.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// 한 항목이 대화창 한 번. 줄은 자동으로 바뀌고, 직접 바꾸려면 \n을 씁니다.
+    pub lines: Vec<String>,
+    /// 두 번째 말을 걸 때부터 쓸 대화. 없으면 `lines`를 반복합니다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub again: Vec<String>,
+    /// 말을 걸 수 있는 거리(칸)
+    #[serde(default = "default_reach", skip_serializing_if = "is_default_reach")]
+    pub reach: f32,
+    /// 글자가 나올 때 나는 소리의 높낮이. 1이 보통, 클수록 높은 목소리
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub voice: f32,
+}
+
+/// 엔티티 자리에서 계속 나는 소리 (모닥불, 폭포)
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Sound {
+    /// 소리 파일 경로 (에셋 폴더 기준, ogg 또는 wav)
+    pub file: String,
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub volume: f32,
+    /// 들리는 거리(칸). 멀어질수록 작아지다가 여기서 사라집니다.
+    #[serde(default = "default_radius")]
+    pub radius: f32,
+}
+
+/// 씬 전체에 깔리는 소리
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Audio {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub music: Option<Track>,
+    /// 음악과 함께 반복되는 배경 소리 (풀벌레, 바람)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ambience: Vec<Track>,
+    /// 대화 글자가 나올 때 나는 짧은 소리
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<Track>,
+}
+
+impl Audio {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Track {
+    /// 소리 파일 경로 (에셋 폴더 기준, ogg 또는 wav)
+    pub file: String,
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub volume: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -346,8 +414,17 @@ fn default_speed() -> f32 {
 fn default_overhang() -> f32 {
     0.35
 }
+fn default_reach() -> f32 {
+    1.5
+}
+fn is_default_reach(v: &f32) -> bool {
+    *v == default_reach()
+}
 fn one() -> f32 {
     1.0
+}
+fn is_one(v: &f32) -> bool {
+    *v == 1.0
 }
 fn yes() -> bool {
     true
@@ -380,7 +457,8 @@ pub(crate) mod test_scene {
               "entities": [
                 {"id": "hero", "pos": [0.5, 0.5], "sprite": {"sheet": "hero.json"},
                  "body": {"radius": 0.3}, "mover": {"kind": "player"}},
-                {"id": "lamp", "pos": [2.5, 0.5], "light": {"color": "#ffcc88"}}
+                {"id": "lamp", "pos": [2.5, 0.5], "light": {"color": "#ffcc88"},
+                 "talk": {"lines": ["따뜻하다."]}, "sound": {"file": "audio/fire.ogg"}}
               ]
             }"##,
         )

@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use dotorama_engine::render::{Gpu, Screen};
-use dotorama_engine::{Clock, Project, Shot, Stage, View};
+use dotorama_engine::{Clock, Meter, Project, Shot, Stage, Target, View};
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -80,6 +80,7 @@ impl App {
             stage,
             clock: Clock::default(),
             controls: Controls::default(),
+            meter: Meter::default(),
             last: Instant::now(),
             checked: Instant::now(),
             window: None,
@@ -105,6 +106,7 @@ struct Runner {
     stage: Stage,
     clock: Clock,
     controls: Controls,
+    meter: Meter,
     last: Instant,
     checked: Instant,
     fingerprint: u64,
@@ -178,6 +180,7 @@ impl Runner {
         let now = Instant::now();
         let elapsed = (now - self.last).as_secs_f32();
         self.last = now;
+        self.meter.tick(elapsed);
         self.reload_if_changed(now);
 
         for _ in 0..self.clock.advance(elapsed) {
@@ -197,7 +200,14 @@ impl Runner {
         }
         let Some(frame) = open.screen.next(&open.gpu) else { return };
         let size = open.quality.internal_size(open.screen.size(), elapsed);
-        open.view.render(&self.stage, self.clock.alpha(), &Shot::default(), &frame.view, size);
+        let screen = open.screen.size();
+        let lines = if self.controls.stats {
+            self.meter.lines(&open.gpu, screen, size)
+        } else {
+            Vec::new()
+        };
+        let target = Target { view: &frame.view, screen, internal: size };
+        open.view.render(&self.stage, self.clock.alpha(), &Shot::default(), &lines, &target);
         open.window.pre_present_notify();
         frame.present(&open.gpu);
     }

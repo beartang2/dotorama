@@ -29,6 +29,7 @@ flowchart TB
     assets
     sim
     render
+    ui
   end
   subgraph L0["데이터"]
     scene
@@ -39,6 +40,7 @@ flowchart TB
   engine --> render
   engine --> scene
   engine --> sim
+  engine --> ui
   mcp --> engine
   sim --> scene
   studio --> engine

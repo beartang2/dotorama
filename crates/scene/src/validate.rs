@@ -90,6 +90,28 @@ impl Scene {
                     report(at(".light.intensity"), "음수일 수 없습니다".into());
                 }
             }
+            if let Some(talk) = &entity.talk {
+                if talk.lines.is_empty() {
+                    report(at(".talk.lines"), "대사가 하나 이상 필요합니다".into());
+                }
+                if talk.lines.iter().chain(&talk.again).any(|line| line.trim().is_empty()) {
+                    report(at(".talk"), "빈 대사가 있습니다. 지우거나 내용을 적으세요".into());
+                }
+                if !(0.25..=4.0).contains(&talk.voice) {
+                    report(at(".talk.voice"), "0.25~4.0이어야 합니다".into());
+                }
+                if !(0.3..=8.0).contains(&talk.reach) {
+                    report(at(".talk.reach"), "0.3~8.0이어야 합니다".into());
+                }
+            }
+            if let Some(sound) = &entity.sound {
+                if !(0.0..=2.0).contains(&sound.volume) {
+                    report(at(".sound.volume"), "0~2여야 합니다".into());
+                }
+                if !(0.5..=64.0).contains(&sound.radius) {
+                    report(at(".sound.radius"), "0.5~64여야 합니다".into());
+                }
+            }
             match &entity.mover {
                 Some(Mover::Patrol { points, .. }) if points.is_empty() => {
                     report(at(".mover.points"), "순찰 지점이 하나 이상 필요합니다".into());
@@ -101,6 +123,14 @@ impl Scene {
                     report(at(".mover"), "움직이려면 body가 필요합니다".into());
                 }
                 _ => {}
+            }
+        }
+
+        let tracks = self.audio.music.iter().map(|t| ("music", t));
+        let tracks = tracks.chain(self.audio.ambience.iter().map(|t| ("ambience", t)));
+        for (name, track) in tracks.chain(self.audio.text.iter().map(|t| ("text", t))) {
+            if !(0.0..=2.0).contains(&track.volume) {
+                report(format!("audio.{name}.volume"), "0~2여야 합니다".into());
             }
         }
 
@@ -145,6 +175,20 @@ mod tests {
         let all = text.join("\n");
         for part in ["terrain.tiles[1]", "`?`", "같은 id", "지도(4×3) 밖", "`ghost`"] {
             assert!(all.contains(part), "{part} 없음:\n{all}");
+        }
+    }
+
+    #[test]
+    fn talk_and_sound_limits_are_checked() {
+        let mut scene = test_scene::small();
+        let lamp = &mut scene.entities[1];
+        lamp.talk.as_mut().unwrap().lines = vec![" ".into()];
+        lamp.talk.as_mut().unwrap().voice = 9.0;
+        lamp.sound.as_mut().unwrap().radius = 0.0;
+        scene.audio.music = Some(crate::Track { file: "a.ogg".into(), volume: -1.0 });
+        let text = scene.validate().iter().map(ToString::to_string).collect::<Vec<_>>().join("\n");
+        for part in ["빈 대사", ".talk.voice", ".sound.radius", "audio.music.volume"] {
+            assert!(text.contains(part), "{part} 없음:\n{text}");
         }
     }
 

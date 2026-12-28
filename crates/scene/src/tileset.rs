@@ -32,6 +32,9 @@ pub struct TileDef {
     pub side_top: Option<Vec<u32>>,
     #[serde(default)]
     pub kind: TileKind,
+    /// 밟을 때 나는 소리 파일 경로 (에셋 폴더 기준)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

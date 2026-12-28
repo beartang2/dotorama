@@ -12,6 +12,7 @@ pub enum Change {
     Terrain(usize),
     Environment,
     Camera,
+    Audio,
 }
 
 impl fmt::Display for Change {
@@ -23,6 +24,7 @@ impl fmt::Display for Change {
             Self::Terrain(cells) => write!(f, "지형 {cells}칸"),
             Self::Environment => write!(f, "환경"),
             Self::Camera => write!(f, "카메라"),
+            Self::Audio => write!(f, "소리"),
         }
     }
 }
@@ -57,6 +59,9 @@ pub fn diff(old: &Scene, new: &Scene) -> Vec<Change> {
     if old.camera != new.camera {
         out.push(Change::Camera);
     }
+    if old.audio != new.audio {
+        out.push(Change::Audio);
+    }
     out
 }
 
@@ -74,7 +79,8 @@ mod tests {
         new.entities[1].id = "lamp2".into();
         new.terrain.paint([0, 0, 1, 1], None, Some(3));
         new.camera.pitch = 40.0;
+        new.audio.music = Some(crate::Track { file: "a.ogg".into(), volume: 0.5 });
         let text: Vec<_> = diff(&old, &new).iter().map(ToString::to_string).collect();
-        assert_eq!(text, ["hero 수정", "lamp2 추가", "lamp 삭제", "지형 4칸", "카메라"]);
+        assert_eq!(text, ["hero 수정", "lamp2 추가", "lamp 삭제", "지형 4칸", "카메라", "소리"]);
     }
 }

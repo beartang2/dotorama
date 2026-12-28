@@ -16,6 +16,7 @@ dotorama-sim = { path = "crates/sim" }
 dotorama-render = { path = "crates/render" }
 dotorama-engine = { path = "crates/engine" }
 dotorama-app = { path = "crates/app" }
+dotorama-ui = { path = "crates/ui" }
 
 anyhow = "1.0.105"
 bytemuck = { version = "1.25", features = ["derive"] }

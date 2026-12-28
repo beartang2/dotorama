@@ -41,6 +41,9 @@ pub struct ShotRequest {
     /// true면 피사계 심도를 꺼서 구석까지 선명하게 봅니다. 배치를 확인할 때 쓰세요.
     #[serde(default)]
     pub sharp: bool,
+    /// true면 대화창과 말풍선을 숨깁니다.
+    #[serde(default)]
+    pub no_ui: bool,
     /// 찍기 전에 흘려보낼 시간(초). 기본 0.5
     #[serde(default)]
     pub seconds: Option<f32>,
@@ -86,6 +89,9 @@ pub struct InputStep {
     pub seconds: f32,
     #[serde(default)]
     pub run: bool,
+    /// true면 이 입력을 시작할 때 행동 버튼을 한 번 누릅니다. 말을 걸거나 대사를 넘길 때 씁니다.
+    #[serde(default)]
+    pub action: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -104,8 +110,18 @@ pub struct PlayReport {
     pub seconds: f32,
     /// 입력 하나가 끝날 때마다의 플레이어 상태
     pub player_path: Vec<ActorState>,
+    /// 실행하는 동안 나온 대사
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub said: Vec<Said>,
     /// 마지막 순간, 움직이는 엔티티 모두
     pub actors: Vec<ActorState>,
+}
+
+/// 대화창에 나온 대사 하나
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Said {
+    pub id: String,
+    pub text: String,
 }
 
 pub struct PlayResult {
@@ -243,6 +259,7 @@ impl Workbench {
             distance: request.distance,
             pitch: request.pitch,
             sharp: request.sharp,
+            no_ui: request.no_ui,
         };
         let (_, view) = self.graphics()?;
         view.forget();
@@ -259,14 +276,25 @@ impl Workbench {
                 .then(|| e.id.clone())
         });
         let mut player_path = Vec::new();
+        let mut said: Vec<Said> = Vec::new();
+        let mut line = None;
         for input in &request.inputs {
             let frame = Input {
                 direction: input.direction.vector().into(),
                 run: input.run,
                 ..Default::default()
             };
-            for _ in 0..steps(input.seconds)? {
-                stage.step(frame);
+            for step in 0..steps(input.seconds)? {
+                stage.step(Input { action: input.action && step == 0, ..frame });
+                // 새 대사로 넘어간 순간에만 적습니다.
+                let now = stage.world.dialogue().map(|d| (d.speaker, d.progress().0));
+                if now != line
+                    && let Some(open) = stage.world.dialogue()
+                {
+                    let id = stage.scene.entities[open.speaker].id.clone();
+                    said.push(Said { id, text: open.text().to_owned() });
+                }
+                line = now;
             }
             let now = stage.world.actors().into_iter().find(|a| Some(&a.id) == player.as_ref());
             player_path.extend(now);
@@ -275,7 +303,7 @@ impl Workbench {
             Some(shot) => Some(self.capture(&stage, shot)?),
             None => None,
         };
-        let report = PlayReport { seconds: total, player_path, actors: stage.world.actors() };
+        let report = PlayReport { seconds: total, player_path, said, actors: stage.world.actors() };
         Ok(PlayResult { report, image })
     }
 
@@ -397,12 +425,24 @@ mod tests {
     #[test]
     fn play_moves_the_player() {
         let (_dir, mut bench) = bench();
-        let inputs = vec![InputStep { direction: Direction::Down, seconds: 1.0, run: false }];
+        let inputs =
+            vec![InputStep { direction: Direction::Down, seconds: 1.0, run: false, action: false }];
         let request = PlayRequest { scene: "village".into(), inputs, shot: None };
         let report = bench.play(&request).unwrap().report;
         let start = bench.read_scene("village").unwrap().entity("hero").unwrap().pos;
         let moved = report.player_path[0].pos[2] - start[1];
         assert!((2.5..3.5).contains(&moved), "{moved}");
+    }
+
+    #[test]
+    fn play_reports_what_was_said() {
+        let (_dir, mut bench) = bench();
+        let step =
+            |direction, seconds, action| InputStep { direction, seconds, run: false, action };
+        let inputs = vec![step(Direction::Right, 0.3, false), step(Direction::Stay, 0.5, true)];
+        let request = PlayRequest { scene: "village".into(), inputs, shot: None };
+        let said = bench.play(&request).unwrap().report.said;
+        assert_eq!(said.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["sign"]);
     }
 
     #[test]

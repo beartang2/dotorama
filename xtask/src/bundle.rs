@@ -8,6 +8,7 @@ use anyhow::{Context, Result, bail, ensure};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const GAME_ASSETS: &str = "games/lantern/assets";
+const FONT_LICENSE: &str = "crates/ui/fonts/Galmuri-OFL.md";
 const ID: &str = "io.github.beartang2";
 
 pub fn run(root: &Path, target: &str) -> Result<()> {
@@ -55,6 +56,15 @@ impl Bundler<'_> {
         Ok(dir)
     }
 
+    /// 게임 에셋과, 함께 나눠 줘야 하는 글꼴 라이선스
+    fn resources(&self, to: &Path) -> Result<()> {
+        copy_dir(&self.root.join(GAME_ASSETS), &to.join("assets"))?;
+        let licenses = to.join("licenses");
+        fs::create_dir_all(&licenses)?;
+        fs::copy(self.root.join(FONT_LICENSE), licenses.join("Galmuri-OFL.md"))?;
+        Ok(())
+    }
+
     /// Windows와 Linux: 실행 파일 옆에 assets 폴더
     fn folder(&self, platform: &str, suffix: &str) -> Result<()> {
         let from = self.build(None, &["lantern", "dotorama-studio", "dotorama-mcp"])?;
@@ -63,7 +73,7 @@ impl Bundler<'_> {
             let file = format!("{name}{suffix}");
             fs::copy(from.join(&file), out.join(&file)).with_context(|| file.clone())?;
         }
-        copy_dir(&self.root.join(GAME_ASSETS), &out.join("assets"))?;
+        self.resources(&out)?;
         println!("{}", out.display());
         Ok(())
     }
@@ -99,7 +109,7 @@ impl Bundler<'_> {
                     intel.join(name),
                 ]))?;
             }
-            copy_dir(&self.root.join(GAME_ASSETS), &resources.join("assets"))?;
+            self.resources(&resources)?;
             self.icns(&self.root.join(app.icon), &resources.join("icon.icns"))?;
             fs::write(contents.join("Info.plist"), app.plist())?;
             // 개발자 인증서가 없으므로 임시 서명만 합니다. Apple Silicon은 이것이라도 있어야 실행됩니다.
@@ -141,7 +151,7 @@ impl Bundler<'_> {
         let app = out.join("Lantern.app");
         fs::create_dir_all(&app)?;
         fs::copy(from.join("lantern"), app.join("lantern"))?;
-        copy_dir(&self.root.join(GAME_ASSETS), &app.join("assets"))?;
+        self.resources(&app)?;
         for (file, pixels) in [("Icon60@2x.png", "120"), ("Icon60@3x.png", "180")] {
             call(
                 Command::new("sips")

@@ -15,8 +15,8 @@ use workbench::{InputStep, PlayRequest, ShotRequest, Workbench};
 const USAGE: &str = "사용법:
   dotorama-mcp serve <에셋 폴더>                    MCP 서버 (Claude가 실행)
   dotorama-mcp shot  <에셋 폴더> <씬> <저장.png> [옵션]
-      --at x,z  --distance n  --pitch 도  --size 1280x720  --seconds 초  --sharp
-  dotorama-mcp play  <에셋 폴더> <씬> <right:2,run-up:1,...>
+      --at x,z  --distance n  --pitch 도  --size 1280x720  --seconds 초  --sharp  --no-ui
+  dotorama-mcp play  <에셋 폴더> <씬> <right:2,run-up:1,act:0.5,...> [저장.png] [shot 옵션]
   dotorama-mcp check <에셋 폴더>                    모든 씬 검사
   dotorama-mcp schema                               씬 형식(JSON 스키마)";
 
@@ -33,11 +33,17 @@ fn main() -> Result<()> {
             println!("{out} ({}×{}, {})", image.width, image.height, bench.gpu_name()?);
             Ok(())
         }
-        ["play", root, scene, script] => {
-            let request =
-                PlayRequest { scene: scene.into(), inputs: script_steps(script)?, shot: None };
+        ["play", root, scene, script, ref rest @ ..] => {
+            let (out, shot) = match rest {
+                [out, options @ ..] => (Some(*out), Some(shot_options(scene, options)?)),
+                [] => (None, None),
+            };
+            let request = PlayRequest { scene: scene.into(), inputs: script_steps(script)?, shot };
             let result = Workbench::open(root)?.play(&request)?;
             println!("{}", serde_json::to_string_pretty(&result.report)?);
+            if let (Some(out), Some(image)) = (out, result.image) {
+                image.save(Path::new(out))?;
+            }
             Ok(())
         }
         ["check", root] => {
@@ -66,8 +72,12 @@ fn shot_options(scene: &str, options: &[&str]) -> Result<ShotRequest> {
     let mut request = ShotRequest { scene: scene.into(), ..Default::default() };
     let mut rest = options.iter();
     while let Some(option) = rest.next() {
-        if *option == "--sharp" {
-            request.sharp = true;
+        match *option {
+            "--sharp" => request.sharp = true,
+            "--no-ui" => request.no_ui = true,
+            _ => {}
+        }
+        if matches!(*option, "--sharp" | "--no-ui") {
             continue;
         }
         let value = *rest.next().with_context(|| format!("{option} 뒤에 값이 필요합니다"))?;
@@ -92,7 +102,7 @@ where
     Ok([a.trim().parse()?, b.trim().parse()?])
 }
 
-/// `right:2,run-up:1` → 오른쪽으로 2초 걷고 위로 1초 달리기
+/// `right:2,run-up:1,act:0.5` → 오른쪽으로 2초 걷고, 위로 1초 달리고, 행동 버튼을 누른 뒤 0.5초 기다리기
 fn script_steps(text: &str) -> Result<Vec<InputStep>> {
     text.split(',')
         .map(|part| {
@@ -101,9 +111,11 @@ fn script_steps(text: &str) -> Result<Vec<InputStep>> {
                 Some(rest) => (true, rest),
                 None => (false, name.trim()),
             };
+            let action = name == "act";
+            let name = if action { "stay" } else { name };
             let direction = serde_json::from_value(serde_json::Value::String(name.into()))
                 .with_context(|| format!("모르는 방향 `{name}`"))?;
-            Ok(InputStep { direction, seconds: seconds.trim().parse()?, run })
+            Ok(InputStep { direction, seconds: seconds.trim().parse()?, run, action })
         })
         .collect()
 }
@@ -115,7 +127,8 @@ mod tests {
 
     #[test]
     fn input_script_is_parsed() {
-        let steps = script_steps("right:2, run-up:0.5").unwrap();
+        let steps = script_steps("right:2, run-up:0.5, act:1").unwrap();
+        assert_eq!((steps[2].direction, steps[2].action), (Direction::Stay, true));
         assert_eq!(steps[0].direction, Direction::Right);
         assert_eq!(
             (steps[1].direction, steps[1].run, steps[1].seconds),

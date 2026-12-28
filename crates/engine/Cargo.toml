@@ -14,6 +14,7 @@ dotorama-scene.workspace = true
 dotorama-assets.workspace = true
 dotorama-sim.workspace = true
 dotorama-render.workspace = true
+dotorama-ui.workspace = true
 anyhow.workspace = true
 glam.workspace = true
 log.workspace = true

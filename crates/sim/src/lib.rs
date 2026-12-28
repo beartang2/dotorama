@@ -1,16 +1,18 @@
 //! 고정 스텝 시뮬레이션. 화면도 파일도 모르고, 같은 입력이면 항상 같은 결과를 냅니다.
 
 mod camera;
+mod dialogue;
 mod ground;
 mod movement;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use dotorama_scene::{Mover, Scene};
 use glam::{Vec2, Vec3};
 use serde::Serialize;
 
 pub use camera::CameraRig;
+pub use dialogue::Dialogue;
 pub use ground::Ground;
 
 /// 한 스텝의 길이(초)
@@ -22,8 +24,24 @@ pub struct Input {
     /// 이동 방향. x는 오른쪽, y는 화면 앞쪽(+Z). 길이 1을 넘으면 잘라 씁니다.
     pub direction: Vec2,
     pub run: bool,
-    /// 행동 버튼을 이번 스텝에 눌렀는지. 의미는 게임이 정합니다.
+    /// 행동 버튼을 이번 스텝에 눌렀는지. 가까이에 말을 걸 상대가 있으면 대화가 됩니다.
     pub action: bool,
+}
+
+/// 한 스텝 동안 일어난 일. 소리와 게임 규칙이 이것을 보고 반응합니다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Event {
+    /// 발이 땅에 닿음. `entity`는 씬 순서
+    Footstep {
+        entity: usize,
+        position: Vec3,
+    },
+    TalkStart,
+    /// 대화 글자 하나가 나옴
+    Letter {
+        speaker: usize,
+    },
+    TalkEnd,
 }
 
 /// 씬에서 온 엔티티의 번호표. `Scene::entities`의 순서와 같습니다.
@@ -93,6 +111,10 @@ pub struct World {
     ids: BTreeMap<String, hecs::Entity>,
     order: Vec<hecs::Entity>,
     tick: u64,
+    dialogue: Option<Dialogue>,
+    /// 한 번이라도 말을 건 엔티티
+    met: BTreeSet<String>,
+    events: Vec<Event>,
 }
 
 /// 화면에 그릴 때 필요한 엔티티 상태
@@ -157,7 +179,17 @@ impl World {
             ids.insert(entity.id.clone(), handle);
             order.push(handle);
         }
-        let mut world = Self { ecs, ground, camera: CameraRig::default(), ids, order, tick: 0 };
+        let mut world = Self {
+            ecs,
+            ground,
+            camera: CameraRig::default(),
+            ids,
+            order,
+            tick: 0,
+            dialogue: None,
+            met: BTreeSet::new(),
+            events: Vec::new(),
+        };
         world.camera = CameraRig::at(world.camera_goal(scene));
         world
     }
@@ -192,12 +224,18 @@ impl World {
             }
         }
         next.tick = self.tick;
+        next.keep_dialogue(self, old_scene, new_scene);
         next.camera = CameraRig::at(next.camera_goal(new_scene));
         next
     }
 
     pub fn find(&self, id: &str) -> Option<hecs::Entity> {
         self.ids.get(id).copied()
+    }
+
+    /// 마지막 스텝에서 일어난 일
+    pub fn events(&self) -> &[Event] {
+        &self.events
     }
 
     /// 엔티티의 발밑 위치
@@ -215,7 +253,11 @@ impl World {
         for position in self.ecs.query_mut::<&mut Position>() {
             position.prev = position.now;
         }
-        movement::steer(&mut self.ecs, input);
+        self.events.clear();
+        let talking = self.converse(scene, input.action);
+        let input = if talking { Input::default() } else { input };
+        let speaker = self.dialogue.as_ref().and_then(|d| self.order.get(d.speaker).copied());
+        movement::steer(&mut self.ecs, input, speaker, &mut self.events);
         movement::walk(&mut self.ecs, &self.ground);
         movement::separate(&mut self.ecs, &self.ground, &self.order);
         movement::settle(&mut self.ecs, &self.ground);

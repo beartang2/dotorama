@@ -526,6 +526,7 @@ dependencies = [
  "dotorama-render",
  "dotorama-scene",
  "dotorama-sim",
+ "dotorama-ui",
  "glam",
  "log",
  "pollster 1.0.3",
@@ -597,6 +598,10 @@ dependencies = [
  "tempfile",
  "winit",
 ]
+
+[[package]]
+name = "dotorama-ui"
+version = "0.1.0"
 
 [[package]]
 name = "downcast-rs"
